@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Advanced Security | Local report</title>
+<style>
+:root{font:15px/1.5 system-ui,Segoe UI,sans-serif;color:#17283f;background:#f3f6fa;color-scheme:light}
+*{box-sizing:border-box}body{margin:0}header{background:#102844;color:#fff;padding:2rem max(1.5rem,calc((100vw - 1440px)/2))}
+header p{color:#d0dfef}h1{font-size:2rem;margin:.5rem 0}h2{font-size:1.3rem}h3{font-size:1rem}
+nav{display:flex;gap:1rem;flex-wrap:wrap}a{color:#075ca8}header a{color:#a7d9ff}main{max-width:1488px;margin:auto;padding:1.5rem}
+.eyebrow{text-transform:uppercase;letter-spacing:.13em;font-size:.8rem;color:#97d7ff}
+.panel,.card{background:white;border:1px solid #d5deea;border-radius:10px;padding:1.2rem;margin-bottom:1.3rem}
+.banner{border-left:6px solid #137856}.banner.partial{border-color:#b34609;background:#fff3e5}
+.muted,small{color:#52657b}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem}
+.card strong{display:block;font-size:1.9rem;color:#153b69}.card span{font-size:.85rem}
+.filters{display:flex;gap:1rem;flex-wrap:wrap;align-items:end}label{display:flex;flex-direction:column;gap:.3rem}
+select,input,button{font:inherit;border:1px solid #9aacc0;border-radius:5px;padding:.45rem;background:#fff;color:#17283f;max-width:100%}
+button{cursor:pointer}button:disabled{opacity:.5;cursor:default}input{min-width:220px}
+:focus-visible{outline:3px solid #096ec7;outline-offset:3px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:1.3rem}.grid>*,.overview-row>*{min-width:0}
+.track{background:#edf1f7;border-radius:5px;overflow:hidden}.bar{height:20px;min-width:0;background:#2365a8}
+.critical{background:#a81d36}.high{background:#bb5408}.medium{background:#876500}.low{background:#276b8d}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{text-align:left;padding:.75rem;border-bottom:1px solid #dce4ef;vertical-align:top}
+th{background:#f3f6fa;white-space:nowrap}th button{border:0;background:none;font-weight:bold;padding:0}
+td.title{min-width:240px;overflow-wrap:anywhere}.badge{display:inline-block;border:1px solid #bdcad9;border-radius:12px;padding:.1rem .5rem;font-size:.8rem;white-space:nowrap}
+.pagination{display:flex;gap:1rem;align-items:center;justify-content:end;margin-top:1rem}
+td.title summary{cursor:pointer;color:#075ca8;font-size:.85rem;margin-top:.3rem}td.title details p{margin:.4rem 0}
+.coverage-list{max-height:300px;overflow:auto}.status{font-weight:bold}.empty{padding:1.5rem;text-align:center}
+[hidden]{display:none!important}footer{padding:1rem 0;color:#52657b;font-size:.85rem}
+nav a[aria-current="page"]{color:#fff;font-weight:bold;text-decoration:none}
+.stack{display:flex;height:12px;background:#e3e8ef;border-radius:6px;overflow:hidden;margin:.6rem 0}
+.seg{height:100%}.seg+.seg{border-left:2px solid #fff}
+.seg-critical{background:#82071e}.seg-high{background:#cf222e}.seg-medium{background:#e16f24}.seg-low{background:#d4a72c}
+.seg-other{background:#8250df}.seg-incomplete{background:#9a6700}.seg-unknown{background:#59636e}.seg-clear{background:#2da44e}.seg-enabled{background:#2f81f7}
+.legend{list-style:none;display:flex;flex-wrap:wrap;gap:.3rem 1.2rem;padding:0;margin:.4rem 0}
+.legend li{display:flex;align-items:center;gap:.4rem}.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.overview-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem 3rem;padding:1rem 0}.overview-row+.overview-row{border-top:1px solid #dce4ef}
+.overview-row h2{margin:.2rem 0}.overview-row h2 span{font-weight:normal;color:#52657b}.overview-row p{margin:.2rem 0}.align-bar{padding-top:2.35rem}
+.state-enabled{color:#137856;font-weight:bold}.state-disabled{color:#a81d36}.state-unknown{color:#52657b;font-style:italic}
+.mini{display:flex;align-items:center;gap:.5rem}.mini .track{flex:1;min-width:60px}.mini .bar{height:12px}.bar.fixed{background:#137856}#repo-head th{white-space:normal}td small{display:block}
+.trend-heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem 1rem;flex-wrap:wrap}.trend-heading h2,.trend-heading p{margin:0}
+.trend-total{display:flex;align-items:baseline;gap:.7rem;flex-wrap:wrap;margin:.6rem 0}.trend-total strong{font-size:2rem;font-weight:600}.trend-total span{font-size:.85rem;color:#52657b}
+.trend-age90{--trend-color:#bf3989;--trend-fill:#fbe2f1;--trend-dash:2 4}.trend-age60{--trend-color:#d76c25;--trend-fill:#fff1df;--trend-dash:none}
+.trend-age30{--trend-color:#4b9d59;--trend-fill:#e5f4e3;--trend-dash:7 6}.trend-age-new{--trend-color:#388bfd;--trend-fill:#e0f2fc;--trend-dash:2 4}
+.trend-legend{font-size:.85rem;margin:.8rem 0}.trend-legend strong{font-weight:normal}.trend-legend .dot{width:11px;height:11px;background:var(--trend-fill);border:2px solid var(--trend-color)}
+.trend-legend .trend-age90,.trend-legend .trend-age-new{border-style:dotted}.trend-legend .trend-age30{border-style:dashed}
+.trend-chart{display:block;width:100%;height:300px}.trend-chart text{fill:#52657b;font:12px system-ui,Segoe UI,sans-serif}
+.trend-grid{stroke:#dce4ef;stroke-dasharray:2 3}.trend-area{fill:var(--trend-fill);fill-opacity:.75}
+.trend-line{fill:none;stroke:var(--trend-color);stroke-width:2;stroke-dasharray:var(--trend-dash);stroke-linejoin:round}
+.trend-data{margin-top:1rem}.trend-data summary{cursor:pointer;color:#075ca8}
+@media(max-width:800px){.grid,.overview-row{grid-template-columns:1fr}main{padding:1rem}header{padding:1.5rem}h1{font-size:1.6rem}}
+@media print{header{background:white;color:#17283f}header p{color:#17283f}.filters,.pagination,nav{display:none}.panel,.card{break-inside:avoid}.scroll,.coverage-list{overflow:visible;max-height:none}}
+</style>
+</head>
+<body data-report="__REPORT_KIND__">
+<header>
+<div class="eyebrow">Advanced Security for Azure DevOps</div>
+<h1 id="heading">Local security report</h1>
+<p id="metadata"></p>
+<nav aria-label="Reports"><a href="security-overview.html">Security overview</a><a href="alerts.html">Alerts</a><a href="alert-trends.html">Alert trends</a><a href="All-ADO-Alerts.csv">Download full CSV</a></nav>
+</header>
+<main>
+<noscript><div class="panel banner partial">JavaScript is required to display this self-contained report. The CSV is available through the link above.</div></noscript>
+<section id="coverage" class="panel banner" aria-labelledby="coverage-title">
+<h2 id="coverage-title">Collection coverage</h2><p id="coverage-summary"></p>
+<p class="muted">Scope: visible Azure DevOps Services projects and non-hidden Azure Repos Git repositories, not a verified organization-wide inventory.
+Code/dependency alerts use the API's default-branch scope (or its last analyzed branch fallback); secrets are not branch-scoped. Both secret confidence levels are requested.</p>
+<details><summary>Resource coverage and collection errors</summary><div id="coverage-details" class="coverage-list"></div></details>
+</section>
+<section class="panel" aria-labelledby="filter-title">
+<h2 id="filter-title">Explore findings</h2>
+<div class="filters">
+<label>Project<select id="project"><option value="">All projects</option></select></label>
+<label>Repository<select id="repository"><option value="">All repositories</option></select></label>
+<label>Severity<select id="severity"><option value="">All severities</option></select></label>
+<label>State<select id="state"><option value="">All states</option></select></label>
+<label>Type<select id="type"><option value="">All types</option></select></label>
+<label>Search<input id="search" type="search" placeholder="Title, tool, or alert ID"></label>
+<button id="reset" type="button">Reset filters</button>
+</div>
+<p id="filter-summary" class="muted" role="status" aria-live="polite"></p>
+</section>
+<section id="kpis" class="cards" aria-label="Filtered metrics"></section>
+<div id="overview-report" hidden>
+<section id="overview" class="panel" aria-label="Security overview"></section>
+<section class="panel"><h2>Repositories</h2><p class="muted">Highest observed active severity first, then most active alerts. Incomplete: some alerts could not be read; any severity shown reflects only the alerts returned. Clear: all alerts read, none active, and Secret Protection or Code Security enabled. Unknown: all alerts read, none active, and neither feature confirmed enabled.
+Feature states come from the repository enablement API; CodeQL default setup reflects only default setup (pipeline-based CodeQL can run while it shows Disabled), and Unknown means the request failed or the service returned no value.</p><div class="scroll"><table>
+<thead id="repo-head"></thead><tbody id="repo-rows"></tbody>
+</table></div></section>
+</div>
+<div id="trends-report" hidden>
+<section id="open-alert-trend" class="panel" aria-labelledby="open-trend-title">
+<div class="trend-heading"><h2 id="open-trend-title">Open alerts</h2><p class="muted">Last 30 days <span class="badge">Group by: Age</span></p></div>
+<p class="trend-total"><strong id="open-trend-total"></strong><span id="open-trend-asof"></span></p>
+<p id="open-trend-note" class="muted"></p>
+<div id="open-trend-legend"></div>
+<div id="open-trend-chart"></div>
+<p id="open-trend-empty" class="empty" hidden></p>
+<p class="muted">Estimated from first detection and fix dates in this snapshot, not recorded historical totals. Dismissed alerts and reopening history cannot be reconstructed. Age is measured at each UTC day-end; the final point is when collection finished.</p>
+<details class="trend-data"><summary>View daily chart data</summary><div class="scroll"><table>
+<caption>Estimated open alerts by UTC date</caption>
+<thead><tr><th scope="col">Date (UTC)</th><th scope="col">90+ days</th><th scope="col">60 - 89 days</th><th scope="col">30 - 59 days</th><th scope="col">&lt; 30 days</th><th scope="col">Total</th></tr></thead>
+<tbody id="open-trend-rows"></tbody>
+</table></div></details>
+</section>
+<section class="panel"><h2>Detection and remediation by month</h2><p class="muted">Last 12 months in UTC. Opened uses first detection; fixed uses the service fix date. Dismissals have no date in the API, so they are counted separately and not charted.</p><div class="scroll"><table>
+<thead><tr><th>Month</th><th>Opened</th><th>Fixed</th><th>Net change</th></tr></thead><tbody id="trend-rows"></tbody>
+</table></div></section>
+<div class="grid">
+<section class="panel"><h2>Time to remediate by severity</h2><div class="scroll"><table><thead><tr><th>Severity</th><th>Fixed</th><th>Mean days</th><th>Median days</th></tr></thead><tbody id="ttr-severity"></tbody></table></div></section>
+<section class="panel"><h2>Time to remediate by type</h2><div class="scroll"><table><thead><tr><th>Type</th><th>Fixed</th><th>Mean days</th><th>Median days</th></tr></thead><tbody id="ttr-type"></tbody></table></div></section>
+</div>
+</div>
+<section id="findings" class="panel" aria-labelledby="findings-title" hidden>
+<h2 id="findings-title">Alerts</h2><p id="ordering" class="muted"></p>
+<div id="alert-table" class="scroll"><table>
+<thead><tr>
+<th scope="col" aria-sort="none"><button data-sort="ProjectName">Project</button></th>
+<th scope="col" aria-sort="none"><button data-sort="RepositoryName">Repository</button></th>
+<th scope="col" aria-sort="ascending"><button data-sort="Severity">Severity</button></th>
+<th scope="col" aria-sort="none"><button data-sort="State">State</button></th>
+<th scope="col" aria-sort="none"><button data-sort="Title">Title / alert</button></th>
+<th scope="col" aria-sort="none"><button data-sort="AlertType">Type</button></th>
+<th scope="col" aria-sort="none"><button data-sort="AgeDays">Days open (active)</button></th>
+</tr></thead><tbody id="alerts"></tbody>
+</table></div>
+<p id="empty" class="empty" hidden></p>
+<div class="pagination"><button id="previous" type="button">Previous</button><span id="page" role="status"></span><button id="next" type="button">Next</button></div>
+</section>
+<footer>Read-only snapshot. Age uses first detection to collection finish in UTC; missing, invalid, and future dates are excluded from averages.
+Unknown values remain visible. Fixed and dismissed are distinct states. Links to Azure DevOps and documentation require network access.
+Security findings are sensitive. Filters change only what is displayed. Every HTML file and the CSV contain findings for the whole run; the CSV omits coverage status. Run a separate export with -Project before sharing project-specific results. Print includes only the currently displayed page of alerts.</footer>
+</main>
+<script id="report-data" type="application/json">__REPORT_DATA__</script>
+<script>
+'use strict';
+const run = JSON.parse(document.getElementById('report-data').textContent);
+const kind = ['overview','alerts','trends'].includes(document.body.dataset.report) ? document.body.dataset.report : 'overview';
+const alertPage = kind === 'alerts';
+const byId = id => document.getElementById(id);
+const normalized = value => String(value ?? '').trim().toLowerCase();
+const knownSeverity = ['critical','high','medium','low'];
+const severityRank = value => { const rank = knownSeverity.indexOf(normalized(value)); return rank < 0 ? 4 : rank; };
+const active = alert => normalized(alert.State) === 'active';
+const label = value => String(value ?? '').trim() || 'Unknown';
+const collectedTime = Date.parse(run.CollectedAt);
+const parseDate = value => {
+    // Azure DevOps timestamps are ISO 8601. Do not treat arbitrary strings as dates.
+    const parts = /^(\d{4})-(\d{2})-(\d{2})T/.exec(value ?? '');
+    if (!parts) return null;
+    const [,year,month,day] = parts.map(Number);
+    if (month < 1 || month > 12 || day < 1 || day > new Date(Date.UTC(year,month,0)).getUTCDate()) return null;
+    const date = Date.parse(value);
+    return Number.isFinite(date) && date <= collectedTime ? date : null;
+};
+const age = value => {
+    const date = parseDate(value);
+    return date === null ? null : Math.floor((collectedTime - date) / 86400000);
+};
+const alerts = run.Alerts.map(alert => ({...alert,
+    Severity: label(alert.Severity), State: label(alert.State), AlertType: label(alert.AlertType),
+    AgeDays: age(alert.FirstDetectionDate), FirstTime: parseDate(alert.FirstDetectionDate), FixedTime: parseDate(alert.FixedDate)
+}));
+const priorityCompare = (a,b) => severityRank(a.Severity) - severityRank(b.Severity)
+    || (b.AgeDays ?? -1) - (a.AgeDays ?? -1)
+    || String(a.ProjectName).localeCompare(String(b.ProjectName))
+    || String(a.RepositoryId).localeCompare(String(b.RepositoryId))
+    || String(a.AlertId).localeCompare(String(b.AlertId), undefined, {numeric:true});
+function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+}
+function alertLink(alert) {
+    const link = element('a', `#${alert.AlertId} ${label(alert.Title)}`);
+    // Reconstruct from identifiers instead of trusting arbitrary URLs in API fields.
+    const url = new URL(`https://dev.azure.com/${encodeURIComponent(run.Organization)}/${encodeURIComponent(
+        run.Projects.find(project => project.Name === alert.ProjectName)?.Id ?? alert.ProjectName
+    )}/_git/${encodeURIComponent(alert.RepositoryId)}/alerts`);
+    url.searchParams.set('alertId', String(alert.AlertId));
+    link.href = url.href; link.target = '_blank'; link.rel = 'noopener noreferrer';
+    return link;
+}
+const headings = {overview:'Security overview', alerts:'Alerts', trends:'Alert trends'};
+byId('heading').textContent = headings[kind] ?? headings.overview;
+document.querySelectorAll('nav a').forEach(link => { if (link.getAttribute('href') === location.pathname.split('/').pop()) link.setAttribute('aria-current','page'); });
+document.title = `${run.Organization} | ${byId('heading').textContent}`;
+const requestedProjects = (run.RequestedProjects || []).filter(Boolean);
+byId('metadata').textContent = `${run.Organization} | Collection started ${run.CollectionStartedAt} | Finished ${run.CollectedAt} | ${requestedProjects.length ? 'Requested projects: ' + requestedProjects.join(', ') : 'All accessible projects'}`;
+const partial = run.Errors.length > 0;
+byId('coverage').classList.toggle('partial', partial);
+byId('coverage-summary').textContent = `${partial ? 'PARTIAL COLLECTION - results are incomplete.' : 'Collection completed for the visible scope.'} ${run.Projects.length} projects discovered in scope; ${run.Repositories.filter(repo => repo.Complete).length}/${run.Repositories.length} repositories read completely; feature enablement read for ${run.Repositories.filter(repo => repo.Enablement).length}/${run.Repositories.length}; ${alerts.length} alerts collected; ${run.Errors.length} coverage errors.`;
+for (const error of run.Errors) {
+    byId('coverage-details').append(element('p', `${error.Scope} | ${error.Project || 'Organization'}${error.Repository ? ' / ' + error.Repository : ''}: ${error.Message}`, 'status'));
+}
+for (const repo of run.Repositories) {
+    byId('coverage-details').append(element('p', `${repo.ProjectName} / ${repo.Name}: alerts ${repo.Complete ? 'Complete' : 'INCOMPLETE'}; feature enablement ${repo.Enablement ? 'read' : 'NOT READ'}`));
+}
+if (!run.Repositories.length) byId('coverage-details').append(element('p', 'No repositories discovered in the selected visible scope.'));
+
+const fields = {project:'ProjectName', repository:'RepositoryId', severity:'Severity', state:'State', type:'AlertType'};
+function fillOptions(id, values) {
+    for (const [value,text] of values) {
+        const option = element('option', text); option.value = value; byId(id).append(option);
+    }
+}
+fillOptions('project', run.Projects.map(project => [project.Name,project.Name]).sort((a,b) => a[1].localeCompare(b[1])));
+fillOptions('repository', run.Repositories.map(repo => [repo.Id,`${repo.ProjectName} / ${repo.Name}`]).sort((a,b) => a[1].localeCompare(b[1])));
+const activeState = alerts.find(active)?.State ?? 'active';
+for (const id of ['severity','state','type']) {
+    const options = new Set(alerts.map(alert => label(alert[fields[id]])));
+    if (id === 'state' && alertPage) options.add(activeState);
+    const values = [...options];
+    values.sort(id === 'severity' ? (a,b) => severityRank(a) - severityRank(b) || a.localeCompare(b) : (a,b) => a.localeCompare(b));
+    fillOptions(id, values.map(value => [value,value]));
+}
+const pageFilters = {overview:['project','repository'], alerts:[...Object.keys(fields),'search'], trends:['project','repository','severity','type']};
+byId({overview:'overview-report', alerts:'findings', trends:'trends-report'}[kind]).hidden = false;
+for (const id of [...Object.keys(fields),'search']) if (!pageFilters[kind].includes(id)) byId(id).closest('label').hidden = true;
+byId('kpis').hidden = kind === 'overview';
+// The alert list opens on active alerts so it reads as a prioritized work list.
+const defaults = {state: alertPage ? activeState : ''};
+const applyDefaults = () => { for (const id of [...Object.keys(fields),'search']) byId(id).value = defaults[id] ?? ''; };
+applyDefaults();
+byId('ordering').textContent = 'Default order is remediation priority: critical, high, medium, low, then other severities; oldest known first detection first. Select a column heading to sort. Choose All states to include fixed and dismissed alerts. Expand an alert for general guidance; verify the specific alert before applying a fix.';
+let page = 0, sortField = 'Severity', sortDirection = 1;
+const pageSize = 50;
+function filteredAlerts() {
+    const search = normalized(byId('search').value);
+    return alerts.filter(alert => Object.entries(fields).every(([id,field]) => !byId(id).value || String(alert[field]) === byId(id).value)
+        && (!search || normalized(`${alert.Title} ${alert.Tool} ${alert.AlertId}`).includes(search)));
+}
+function scopedRepositories() {
+    return run.Repositories.filter(repo => (!byId('project').value || repo.ProjectName === byId('project').value)
+        && (!byId('repository').value || repo.Id === byId('repository').value));
+}
+function metric(text, value) {
+    const card = element('div', undefined, 'card');
+    card.append(element('strong', String(value)), element('span',text)); byId('kpis').append(card);
+}
+function renderMetrics(rows) {
+    const open = rows.filter(active), dates = open.map(alert => alert.AgeDays).filter(value => value !== null);
+    byId('kpis').replaceChildren();
+    metric('Matching alerts',rows.length);
+    metric('Active alerts',open.length);
+    metric('Critical / high (active)',`${open.filter(alert => normalized(alert.Severity) === 'critical').length} / ${open.filter(alert => normalized(alert.Severity) === 'high').length}`);
+    metric('Fixed / dismissed',`${rows.filter(alert => normalized(alert.State) === 'fixed').length} / ${rows.filter(alert => normalized(alert.State) === 'dismissed').length}`);
+    metric(`Average active days open (${dates.length} valid dates)`,dates.length ? (dates.reduce((sum,value) => sum + value,0) / dates.length).toFixed(1) : 'Unknown');
+}
+const guidance = {
+    secret: ['Revoke or rotate the exposed credential, assess its use, and follow the alert instructions to remove the exposure. Do not copy secret values into reports.',
+        'https://learn.microsoft.com/en-us/azure/devops/repos/security/github-advanced-security-secret-scanning?view=azure-devops'],
+    dependency: ['Review the vulnerable dependency and advisory in Azure DevOps. Upgrade to a compatible fixed version where available, then rebuild and rescan.',
+        'https://learn.microsoft.com/en-us/azure/devops/repos/security/github-advanced-security-dependency-scanning?view=azure-devops'],
+    code: ['Review the rule and affected code in Azure DevOps. Apply and test the appropriate fix, then rerun code scanning.',
+        'https://learn.microsoft.com/en-us/azure/devops/repos/security/github-advanced-security-code-scanning?view=azure-devops']
+};
+function renderFindings(rows) {
+    byId('alerts').replaceChildren();
+    const visible = rows.slice(page * pageSize,(page + 1) * pageSize);
+    for (const alert of visible) {
+        const row = element('tr');
+        for (const value of [alert.ProjectName,alert.RepositoryName,alert.Severity,alert.State]) row.append(element('td',label(value)));
+        const title = element('td',undefined,'title'), details = element('details');
+        const [text,url] = guidance[normalized(alert.AlertType)] ?? ['Review the alert details and tool documentation in Azure DevOps before deciding on a fix.',
+            'https://learn.microsoft.com/en-us/azure/devops/repos/security/github-advanced-security?view=azure-devops'];
+        const docs = element('a','Microsoft Learn guidance'); docs.href = url; docs.target = '_blank'; docs.rel = 'noopener noreferrer';
+        details.append(element('summary','Guidance and details'),element('p',text),
+            element('p',`Tool: ${label(alert.Tool)} | First detected: ${label(alert.FirstDetectionDate)} | Ref: ${label(alert.GitRef)} | Confidence: ${label(alert.Confidence)}`),docs);
+        title.append(alertLink(alert),details); row.append(title);
+        row.append(element('td',label(alert.AlertType)),element('td',active(alert) ? (alert.AgeDays ?? 'Unknown') : 'Not active'));
+        byId('alerts').append(row);
+    }
+    byId('empty').hidden = rows.length > 0;
+    byId('empty').textContent = partial ? 'No matching alerts in the collected data. Coverage is incomplete; this is not a clean bill of health.' : 'No alerts match this report and its filters in the visible collection scope.';
+    byId('page').textContent = `Page ${page + 1} of ${Math.max(1,Math.ceil(rows.length / pageSize))} | ${rows.length} alerts`;
+    byId('previous').disabled = page === 0;
+    byId('next').disabled = (page + 1) * pageSize >= rows.length;
+}
+const riskLevels = ['Critical','High','Medium','Low','Other','Incomplete','Unknown','Clear'];
+const segClass = name => `seg-${name.toLowerCase()}`;
+const typeGroup = alert => ({code:'Code', aicode:'Code', dependency:'Dependency', malware:'Dependency', secret:'Secret'})[normalized(alert.AlertType)] ?? 'Other';
+const enabled = (repo, feature) => repo.Enablement?.[feature] === true;
+function repositoryRisk(repo, mine) {
+    const observed = mine.length ? riskLevels[mine.reduce((rank,alert) => Math.min(rank,severityRank(alert.Severity)),4)] : null;
+    if (!repo.Complete) return {level:'Incomplete', observed};
+    const level = observed ?? (enabled(repo,'SecretProtection') || enabled(repo,'CodeSecurity') ? 'Clear' : 'Unknown');
+    return {level, observed};
+}
+function stack(segments, description) {
+    const bar = element('div',undefined,'stack'), total = segments.reduce((sum,item) => sum + item.count,0);
+    bar.setAttribute('role','img');
+    bar.setAttribute('aria-label',`${description}: ${segments.map(item => `${item.label} ${item.count}`).join(', ')}`);
+    for (const item of segments) {
+        if (!item.count) continue;
+        const segment = element('span',undefined,`seg ${item.className}`);
+        segment.style.width = `${100 * item.count / Math.max(1,item.of ?? total)}%`;
+        bar.append(segment);
+    }
+    return bar;
+}
+function legend(items) {
+    const list = element('ul',undefined,'legend');
+    for (const item of items) {
+        const entry = element('li'); entry.append(element('span',undefined,`dot ${item.className}`),element('strong',item.label),element('span',String(item.value)));
+        list.append(entry);
+    }
+    return list;
+}
+function emptyRow(id, text, span) {
+    const row = element('tr'), cell = element('td',text,'muted');
+    cell.colSpan = span; row.append(cell); byId(id).append(row);
+}
+function overviewColumn(title, detail, description, bar, items, note) {
+    const column = element('div', undefined, title ? '' : 'align-bar');
+    if (title) {
+        const heading = element('h2',title + ' ');
+        if (detail) heading.append(element('span',detail));
+        column.append(heading);
+    }
+    if (description) column.append(element('p',description,'muted'));
+    column.append(bar,legend(items));
+    if (note) column.append(element('p',note,'muted'));
+    return column;
+}
+function scopedOpenAlerts(repos) {
+    const ids = new Set(repos.map(repo => repo.Id));
+    return alerts.filter(alert => active(alert) && ids.has(alert.RepositoryId));
+}
+function riskSegments(repos, open) {
+    const counts = Object.fromEntries(riskLevels.map(level => [level,0]));
+    for (const repo of repos) {
+        const {level} = repositoryRisk(repo,open.filter(alert => alert.RepositoryId === repo.Id));
+        counts[level]++;
+    }
+    return riskLevels.filter(level => counts[level] || (level !== 'Other' && level !== 'Incomplete'))
+        .map(level => ({label:level, count:counts[level], value:counts[level], className:segClass(level)}));
+}
+function enablementSummary(repos, feature, text) {
+    const count = repos.filter(repo => enabled(repo,feature)).length;
+    return {label:text, count, of:repos.length, value:`${count}/${repos.length}`, className:'seg-enabled'};
+}
+function renderOverview(repos) {
+    const open = scopedOpenAlerts(repos), unknown = repos.filter(repo => !repo.Enablement).length;
+    const unknownNote = unknown ? `Feature enablement unknown for ${unknown} ${unknown === 1 ? 'repository' : 'repositories'}.` : '';
+    const bothCount = repos.filter(repo => enabled(repo,'SecretProtection') && enabled(repo,'CodeSecurity')).length;
+    const allEnabled = {label:'All enabled', count:bothCount, of:repos.length, value:`${bothCount}/${repos.length}`, className:'seg-enabled'};
+    const risk = riskSegments(repos,open), rows = [];
+    let row = element('div',undefined,'overview-row');
+    row.append(overviewColumn('Risk',`${repos.length} repositories`,'Distribution of risk across the selected repositories',stack(risk,'Repository risk'),risk),
+        overviewColumn('Features enabled','','Repositories with both Secret Protection and Code Security enabled',stack([allEnabled],'Features enabled'),[allEnabled],unknownNote));
+    rows.push(row);
+    const tools = [
+        {name:'Code scanning', group:'Code', repoText:'Repositories with alerts', features:[['CodeSecurity','Code Security enabled'],['CodeQLDefaultSetup','CodeQL default setup']]},
+        {name:'Dependency scanning', group:'Dependency', bySeverity:true, features:[['CodeSecurity','Code Security enabled'],['DependencyScanning','Dependency scanning auto-injection']]},
+        {name:'Secret scanning', group:'Secret', repoText:'Repositories with secrets detected', features:[['SecretProtection','Secret Protection enabled'],['PushProtection','Push protection']]}
+    ];
+    for (const tool of tools) {
+        const found = open.filter(alert => typeGroup(alert) === tool.group);
+        let segments;
+        if (tool.bySeverity) {
+            segments = [...knownSeverity,'other'].map(severity => {
+                const count = found.filter(alert => severity === 'other' ? severityRank(alert.Severity) === 4 : normalized(alert.Severity) === severity).length;
+                return {label:severity[0].toUpperCase() + severity.slice(1), count, value:count, className:segClass(severity)};
+            }).filter(item => item.count || item.label !== 'Other');
+        } else {
+            const count = new Set(found.map(alert => alert.RepositoryId)).size;
+            segments = [{label:tool.repoText, count, of:repos.length, value:count, className:'seg-high'}];
+        }
+        const features = tool.features.map(([feature,text]) => enablementSummary(repos,feature,text));
+        row = element('div',undefined,'overview-row');
+        row.append(overviewColumn(tool.name,`${found.length} active alerts`,'',stack(segments,`${tool.name} alerts`),segments),
+            overviewColumn('','','',stack([features[0]],features[0].label),features));
+        rows.push(row);
+    }
+    byId('overview').replaceChildren(...rows);
+}
+const coverageFeatures = [['SecretProtection','Secret Protection'],['PushProtection','Push protection'],['CodeSecurity','Code Security'],
+    ['CodeQLDefaultSetup','CodeQL default setup'],['DependencyScanning','Dependency auto-injection'],['Autofix','Copilot Autofix'],['MalwareAlerts','Malware alerts']];
+function renderRepositories(repos) {
+    const open = scopedOpenAlerts(repos);
+    const head = element('tr');
+    for (const text of ['Project','Repository','Risk','Active','Critical','High','Medium','Low','Oldest active (days)',...coverageFeatures.map(item => item[1])]) head.append(element('th',text));
+    byId('repo-head').replaceChildren(head);
+    const rows = repos.map(repo => {
+        const mine = open.filter(alert => alert.RepositoryId === repo.Id), ages = mine.map(alert => alert.AgeDays).filter(value => value !== null);
+        return {repo, mine, ...repositoryRisk(repo,mine), oldest: ages.length ? Math.max(...ages) : (mine.length ? 'Unknown' : '-')};
+    }).sort((a,b) => riskLevels.indexOf(a.observed ?? a.level) - riskLevels.indexOf(b.observed ?? b.level) || b.mine.length - a.mine.length
+        || `${a.repo.ProjectName}/${a.repo.Name}`.localeCompare(`${b.repo.ProjectName}/${b.repo.Name}`));
+    byId('repo-rows').replaceChildren();
+    for (const {repo,mine,level,observed,oldest} of rows) {
+        const row = element('tr'), name = element('td',repo.Name), riskCell = element('td');
+        if (!repo.Complete) name.append(element('small','Alerts incomplete'));
+        const risk = level === 'Incomplete' && observed ? `Incomplete (highest observed: ${observed})` : level;
+        riskCell.append(element('span',risk,'badge'));
+        row.append(element('td',repo.ProjectName),name,riskCell);
+        for (const value of [mine.length,...knownSeverity.map(severity => mine.filter(alert => normalized(alert.Severity) === severity).length),oldest]) row.append(element('td',String(value)));
+        for (const [feature] of coverageFeatures) {
+            const value = repo.Enablement?.[feature], text = value === true ? 'Enabled' : value === false ? 'Disabled' : 'Unknown';
+            row.append(element('td',text,`state-${text.toLowerCase()}`));
+        }
+        byId('repo-rows').append(row);
+    }
+    if (!rows.length) emptyRow('repo-rows','No repositories in the selected scope.',9 + coverageFeatures.length);
+}
+const remediationDays = alert => alert.FirstTime !== null && alert.FixedTime !== null && alert.FixedTime >= alert.FirstTime
+    ? (alert.FixedTime - alert.FirstTime) / 86400000 : null;
+const median = values => { const sorted = [...values].sort((a,b) => a - b), mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2; };
+const days = values => values.length ? (values.reduce((sum,value) => sum + value,0) / values.length).toFixed(1) : 'Unknown';
+function remediationTable(id, rows, field, order) {
+    const groups = {};
+    for (const alert of rows) { const value = remediationDays(alert); if (value !== null) (groups[label(alert[field])] ??= []).push(value); }
+    byId(id).replaceChildren();
+    const names = Object.keys(groups).sort(order);
+    for (const name of names) {
+        const row = element('tr');
+        for (const value of [name,groups[name].length,days(groups[name]),median(groups[name]).toFixed(1)]) row.append(element('td',String(value)));
+        byId(id).append(row);
+    }
+    if (!names.length) emptyRow(id,'No fixed alerts with valid dates.',4);
+}
+const trendAgeGroups = [
+    {label:'90+ days', minimum:90, className:'trend-age90'},
+    {label:'60 - 89 days', minimum:60, className:'trend-age60'},
+    {label:'30 - 59 days', minimum:30, className:'trend-age30'},
+    {label:'< 30 days', minimum:0, className:'trend-age-new'}
+];
+function openAlertTrend(rows) {
+    const day = 86400000, today = new Date(collectedTime);
+    const firstDay = Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate()) - 29 * day;
+    const dated = rows.filter(alert => alert.FirstTime !== null && (active(alert)
+        || (normalized(alert.State) === 'fixed' && alert.FixedTime !== null && alert.FixedTime >= alert.FirstTime)));
+    return Array.from({length:30},(_,index) => {
+        const date = firstDay + index * day, time = Math.min(date + day - 1,collectedTime);
+        const counts = trendAgeGroups.map(() => 0);
+        for (const alert of dated) {
+            if (alert.FirstTime > time || (!active(alert) && alert.FixedTime <= time)) continue;
+            const daysOpen = Math.floor((time - alert.FirstTime) / day);
+            counts[trendAgeGroups.findIndex(group => daysOpen >= group.minimum)]++;
+        }
+        return {date:new Date(date).toISOString().slice(0,10), counts, total:counts.reduce((sum,count) => sum + count,0)};
+    });
+}
+function svgElement(tag, attributes = {}, text) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for (const [name,value] of Object.entries(attributes)) node.setAttribute(name,String(value));
+    if (text !== undefined) node.textContent = text;
+    return node;
+}
+function renderOpenAlertTrend(rows) {
+    const points = openAlertTrend(rows), current = points[points.length - 1], open = rows.filter(active);
+    const undated = open.filter(alert => alert.FirstTime === null).length;
+    byId('open-trend-total').textContent = open.length.toLocaleString();
+    byId('open-trend-asof').textContent = `as of ${new Date(collectedTime).toISOString().slice(0,10)} (UTC)`;
+    byId('open-trend-note').textContent = `${current.total.toLocaleString()} of ${open.length.toLocaleString()} current open alerts charted.`
+        + (undated ? ` ${undated.toLocaleString()} open alerts have missing, invalid, or future first-detection dates and are excluded.` : '')
+        + (partial ? ' Coverage is incomplete; counts may be understated.' : '');
+    const chartLegend = legend(trendAgeGroups.map((group,index) => ({...group, value:current.counts[index].toLocaleString()})));
+    chartLegend.classList.add('trend-legend');
+    chartLegend.setAttribute('aria-label','Open alerts at collection time by age, dated alerts only');
+    byId('open-trend-legend').replaceChildren(chartLegend);
+    byId('open-trend-rows').replaceChildren(...points.map(point => {
+        const row = element('tr');
+        for (const value of [point.date,...point.counts,point.total]) row.append(element('td',String(value)));
+        return row;
+    }));
+    byId('open-trend-empty').hidden = points.some(point => point.total > 0);
+    byId('open-trend-empty').textContent = 'No dated open-alert activity to chart in this period.'
+        + (partial ? ' Coverage is incomplete; this is not a clean bill of health.' : '');
+
+    const width = Math.max(280,byId('open-trend-chart').clientWidth), height = 300;
+    const maximum = Math.max(1,...points.map(point => point.total)), rawStep = Math.max(1,maximum / 5);
+    const magnitude = 10 ** Math.floor(Math.log10(rawStep));
+    const step = [1,2,5,10].map(value => value * magnitude).find(value => value >= rawStep);
+    const ceiling = Math.ceil(maximum / step) * step;
+    const left = Math.max(42,ceiling.toLocaleString().length * 7 + 10), right = width - 18, top = 16, bottom = height - 38;
+    const x = index => left + (right - left) * index / (points.length - 1);
+    const y = count => bottom - (bottom - top) * count / ceiling;
+    const svg = svgElement('svg',{viewBox:`0 0 ${width} ${height}`, class:'trend-chart', role:'img',
+        'aria-labelledby':'open-trend-chart-title open-trend-chart-description'});
+    svg.append(svgElement('title',{id:'open-trend-chart-title'},'Estimated open alerts by age over the last 30 UTC days'),
+        svgElement('desc',{id:'open-trend-chart-description'},'Stacked area chart. The legend shows dated open alerts at collection time. Expand View daily chart data below for exact values.'));
+    for (let count = 0; count <= ceiling; count += step) {
+        svg.append(svgElement('line',{x1:left, x2:right, y1:y(count), y2:y(count), class:'trend-grid'}),
+            svgElement('text',{x:left - 10, y:y(count) + 4, 'text-anchor':'end'},count.toLocaleString()));
+    }
+    const ticks = Math.min(8,Math.max(2,Math.floor((right - left) / 95)));
+    const dateFormat = new Intl.DateTimeFormat('en',{month:'short', day:'numeric', timeZone:'UTC'});
+    for (let tick = 0; tick < ticks; tick++) {
+        const index = Math.round(tick * (points.length - 1) / (ticks - 1));
+        svg.append(svgElement('line',{x1:x(index), x2:x(index), y1:top, y2:bottom, class:'trend-grid'}),
+            svgElement('text',{x:x(index), y:height - 12, 'text-anchor':tick === 0 ? 'start' : tick === ticks - 1 ? 'end' : 'middle'},
+                dateFormat.format(new Date(points[index].date))));
+    }
+    let lower = points.map(() => 0);
+    const coordinates = values => values.map((value,index) => `${x(index).toFixed(2)},${y(value).toFixed(2)}`);
+    for (const [index,group] of trendAgeGroups.entries()) {
+        const upper = points.map((point,pointIndex) => lower[pointIndex] + point.counts[index]);
+        const boundary = coordinates(upper), series = svgElement('g',{class:group.className});
+        series.append(svgElement('path',{class:'trend-area', d:`M${boundary.join(' L')} L${coordinates(lower).reverse().join(' L')} Z`}),
+            svgElement('path',{class:'trend-line', d:`M${boundary.join(' L')}`}));
+        svg.append(series);
+        lower = upper;
+    }
+    byId('open-trend-chart').replaceChildren(svg);
+}
+function renderTrends(rows) {
+    renderOpenAlertTrend(rows);
+    const windowStart = collectedTime - 30 * 86400000, fixedDays = rows.map(remediationDays).filter(value => value !== null);
+    byId('kpis').replaceChildren();
+    metric('Opened (last 30 days)',rows.filter(alert => alert.FirstTime !== null && alert.FirstTime > windowStart).length);
+    metric('Fixed (last 30 days)',rows.filter(alert => alert.FixedTime !== null && alert.FixedTime > windowStart).length);
+    metric(`Mean days to remediate (${fixedDays.length} fixed)`,days(fixedDays));
+    metric('Median days to remediate',fixedDays.length ? median(fixedDays).toFixed(1) : 'Unknown');
+    metric('Dismissed (undated)',rows.filter(alert => normalized(alert.State) === 'dismissed').length);
+    const collected = new Date(collectedTime), months = [];
+    for (let offset = 11; offset >= 0; offset--) {
+        const start = Date.UTC(collected.getUTCFullYear(),collected.getUTCMonth() - offset,1);
+        const end = Date.UTC(collected.getUTCFullYear(),collected.getUTCMonth() - offset + 1,1);
+        const inMonth = time => time !== null && time >= start && time < end;
+        months.push({name:new Date(start).toISOString().slice(0,7), opened:rows.filter(alert => inMonth(alert.FirstTime)).length, fixed:rows.filter(alert => inMonth(alert.FixedTime)).length});
+    }
+    const max = Math.max(1,...months.flatMap(month => [month.opened,month.fixed]));
+    const mini = (count, className) => {
+        const cell = element('td'), wrap = element('div',undefined,'mini'), track = element('div',undefined,'track'), bar = element('div',undefined,`bar ${className}`);
+        bar.style.width = `${100 * count / max}%`; bar.setAttribute('aria-hidden','true'); track.append(bar);
+        wrap.append(track,element('strong',String(count))); cell.append(wrap); return cell;
+    };
+    byId('trend-rows').replaceChildren();
+    for (const month of months) {
+        const row = element('tr'), net = month.opened - month.fixed;
+        row.append(element('td',month.name),mini(month.opened,'high'),mini(month.fixed,'fixed'),element('td',net > 0 ? `+${net}` : String(net)));
+        byId('trend-rows').append(row);
+    }
+    remediationTable('ttr-severity',rows,'Severity',(a,b) => severityRank(a) - severityRank(b) || a.localeCompare(b));
+    remediationTable('ttr-type',rows,'AlertType',(a,b) => a.localeCompare(b));
+}
+function render() {
+    if (!alertPage) {
+        const repos = scopedRepositories();
+        if (kind === 'trends') {
+            const rows = filteredAlerts();
+            byId('filter-summary').textContent = `${rows.length} matching alerts across ${repos.length} repositories in scope.${partial ? ' Coverage is incomplete; trends may understate activity.' : ''}`;
+            renderTrends(rows);
+        } else {
+            byId('filter-summary').textContent = `${repos.length} matching repositories in scope.${partial ? ' Coverage is incomplete; some risk or enablement values are Unknown or understated.' : ''}`;
+            renderOverview(repos); renderRepositories(repos);
+        }
+        return;
+    }
+    const rows = filteredAlerts();
+    rows.sort(sortField === 'Severity' ? (a,b) => sortDirection * priorityCompare(a,b) : (a,b) => {
+        if (sortField === 'AgeDays') {
+            const first = active(a) ? a.AgeDays : null, second = active(b) ? b.AgeDays : null;
+            if (first === null || second === null) return first === second ? priorityCompare(a,b) : first === null ? 1 : -1;
+            return sortDirection * (first-second) || priorityCompare(a,b);
+        }
+        return sortDirection * label(a[sortField]).localeCompare(label(b[sortField])) || priorityCompare(a,b);
+    });
+    page = Math.min(page,Math.max(0,Math.ceil(rows.length / pageSize)-1));
+    byId('filter-summary').textContent = `${rows.length} matching alerts.${partial ? ' Coverage is incomplete; alerts may be missing.' : ''}`;
+    renderMetrics(rows); renderFindings(rows);
+}
+for (const id of [...Object.keys(fields),'search']) byId(id).addEventListener('input',() => {page = 0; render();});
+byId('reset').addEventListener('click',() => { applyDefaults(); page = 0; render(); });
+document.querySelectorAll('[data-sort]').forEach(button => button.addEventListener('click',() => {
+    sortDirection = sortField === button.dataset.sort ? -sortDirection : 1; sortField = button.dataset.sort; page = 0;
+    document.querySelectorAll('[data-sort]').forEach(other => other.parentElement.setAttribute('aria-sort',other === button ? (sortDirection === 1 ? 'ascending' : 'descending') : 'none'));
+    render();
+}));
+byId('previous').addEventListener('click',() => {page--; render();});
+byId('next').addEventListener('click',() => {page++; render();});
+if (kind === 'trends') window.addEventListener('resize',() => renderOpenAlertTrend(filteredAlerts()));
+render();
+</script>
+</body>
+</html>
