@@ -156,8 +156,8 @@ Feature states come from the repository enablement API; CodeQL default setup ref
 </div>
 <div id="autofix-report" hidden>
 <section class="panel" aria-labelledby="autofix-title"><h2 id="autofix-title">Copilot Autofix usage by project</h2>
-<p class="muted">Counts pull requests opened by Copilot Autofix (source branch <code>copilot-autofix/...</code> or the <strong>Copilot Autofix</strong> label) in repositories where the enablement API reports Autofix as enabled.
-Repositories with Autofix disabled or unknown are not searched. Autofix runs that fail or produce no code changes create no pull request and are not counted.</p>
+<p class="muted">Counts pull requests opened by Copilot Autofix (source branch <code>copilot-autofix/...</code> or the <strong>Copilot Autofix</strong> label) in repositories where the enablement API reports both Code Security and Copilot Autofix as enabled.
+Autofix requires Code Security, so other repositories are not searched, including those where either setting is unknown. Autofix runs that fail or produce no code changes create no pull request and are not counted.</p>
 <div class="scroll"><table>
 <thead><tr><th scope="col">Project</th><th scope="col">Autofix-enabled repositories</th><th scope="col">Repositories with Autofix PRs</th><th scope="col">Autofix PRs</th><th scope="col">Active</th><th scope="col">Completed</th><th scope="col">Abandoned</th><th scope="col">First PR (UTC)</th><th scope="col">Latest PR (UTC)</th></tr></thead>
 <tbody id="autofix-rows"></tbody>
@@ -197,6 +197,11 @@ const knownSeverity = ['critical','high','medium','low'];
 const severityRank = value => { const rank = knownSeverity.indexOf(normalized(value)); return rank < 0 ? 4 : rank; };
 const active = alert => normalized(alert.State) === 'active';
 const label = value => String(value ?? '').trim() || 'Unknown';
+// Mirrors collection: Autofix requires Code Security, so both settings must be explicitly on.
+const autofixState = repo => {
+    const flags = [repo.Enablement?.CodeSecurity, repo.Enablement?.Autofix];
+    return flags.includes(false) ? false : flags.every(flag => flag === true) ? true : null;
+};
 const collectedTime = Date.parse(run.CollectedAt);
 const parseDate = value => {
     // Azure DevOps timestamps are ISO 8601. Do not treat arbitrary strings as dates.
@@ -270,7 +275,7 @@ document.title = `${run.Organization} | ${byId('heading').textContent}`;
 const requestedProjects = (run.RequestedProjects || []).filter(Boolean);
 byId('metadata').textContent = `${run.Organization} | Collection started ${run.CollectionStartedAt} | Finished ${run.CollectedAt} | ${requestedProjects.length ? 'Requested projects: ' + requestedProjects.join(', ') : 'All accessible projects'}`;
 const partial = run.Errors.length > 0;
-const autofixRepos = run.Repositories.filter(repo => repo.Enablement?.Autofix === true);
+const autofixRepos = run.Repositories.filter(repo => autofixState(repo) === true);
 byId('coverage').classList.toggle('partial', partial);
 byId('coverage-summary').textContent = `${partial ? 'PARTIAL COLLECTION - results are incomplete.' : 'Collection completed for the visible scope.'} ${run.Projects.length} projects discovered in scope; ${run.Repositories.filter(repo => repo.Complete).length}/${run.Repositories.length} repositories read completely; feature enablement read for ${run.Repositories.filter(repo => repo.Enablement).length}/${run.Repositories.length}; Autofix pull requests read for ${autofixRepos.filter(repo => repo.AutofixPullRequestsRead === true).length}/${autofixRepos.length} Autofix-enabled repositories; ${alerts.length} alerts collected; ${run.Errors.length} coverage errors.`;
 for (const error of run.Errors) {
@@ -621,10 +626,10 @@ function renderTrends(rows) {
     remediationTable('ttr-type',rows,'AlertType',(a,b) => a.localeCompare(b));
 }
 function renderAutofix(repos) {
-    const ids = new Set(repos.map(repo => repo.Id));
+    const enabledRepos = repos.filter(repo => autofixState(repo) === true);
+    const ids = new Set(enabledRepos.map(repo => repo.Id));
     const pulls = (run.AutofixPullRequests ?? []).filter(pull => ids.has(pull.RepositoryId))
         .map(pull => ({...pull, Status: normalized(pull.Status), Created: parseDate(pull.CreationDate)}));
-    const enabledRepos = repos.filter(repo => enabled(repo,'Autofix'));
     const projects = new Map();
     const projectFor = name => projects.get(name) ?? projects.set(name,{name, enabled:0, used:new Set(), pulls:[]}).get(name);
     for (const repo of enabledRepos) projectFor(repo.ProjectName).enabled++;
@@ -670,8 +675,8 @@ function renderAutofix(repos) {
             byId('autofix-rows').append(pullRequestList(project));
         }
     }
-    if (!rows.length) emptyRow('autofix-rows','No repositories with Copilot Autofix enabled in the selected scope.',9);
-    const unknown = repos.filter(repo => !repo.Enablement || repo.Enablement.Autofix == null).length;
+    if (!rows.length) emptyRow('autofix-rows','No repositories with both Code Security and Copilot Autofix enabled in the selected scope.',9);
+    const unknown = repos.filter(repo => autofixState(repo) === null).length;
     const unread = enabledRepos.filter(repo => repo.AutofixPullRequestsRead !== true).length;
     byId('autofix-note').textContent = [
         unknown ? `Autofix enablement unknown for ${unknown} ${unknown === 1 ? 'repository' : 'repositories'}; their pull requests were not searched.` : '',

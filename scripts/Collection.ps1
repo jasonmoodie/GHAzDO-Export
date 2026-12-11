@@ -260,7 +260,8 @@ function Get-AdoAlertCollection {
             catch {
                 $run.Errors.Add(@{ Scope = 'Feature enablement'; Project = $currentProject.name; Repository = $repo.name; Message = $_.Exception.Message })
             }
-            if ($coverage.Enablement -and $coverage.Enablement.Autofix -eq $true) {
+            # Autofix requires Code Security, and organization or project Autofix settings apply to every repository in scope.
+            if ($coverage.Enablement -and $coverage.Enablement.CodeSecurity -eq $true -and $coverage.Enablement.Autofix -eq $true) {
                 $coverage.AutofixPullRequestsRead = $false
                 $found = [Collections.Generic.List[object]]::new()
                 Write-Verbose "Reading Autofix pull requests: $($currentProject.name) / $($repo.name)"

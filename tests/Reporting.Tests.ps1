@@ -134,7 +134,7 @@ Describe 'Local collection contracts' {
         Mock Invoke-AdoRequest {
             param($Uri)
             if ($Uri -match '/enablement\?') {
-                return @{ Body = @{ codeSecurityFeatures = @{ autofixEnabled = $Uri -notmatch '/repositories/off/' } }; Headers = @{} }
+                return @{ Body = @{ codeSecurityFeatures = @{ codeSecurityEnabled = $true; autofixEnabled = $Uri -notmatch '/repositories/off/' } }; Headers = @{} }
             }
             if ($Uri -match '/repositories/fail/pullrequests') {
                 if ($Uri -match '\$skip=0$') { return @{ Body = @{ value = @(@{ pullRequestId = 9; sourceRefName = 'refs/heads/copilot-autofix/x'; status = 'active' }) }; Headers = @{} } }
@@ -158,6 +158,35 @@ Describe 'Local collection contracts' {
         $run.Errors[0].Repository | Should -Be 'Failing'
         Assert-MockCalled Invoke-AdoRequest -Times 0 -Exactly -ParameterFilter { $Uri -match '/repositories/off/pullrequests' }
         Assert-MockCalled Invoke-AdoRequest -Times 1 -ParameterFilter { $Uri -match '^https://dev\.azure\.com/TestOrg/p/_apis/git/repositories/on/pullrequests\?searchCriteria\.status=all&searchCriteria\.minTime=2026-01-01T00:00:00Z&api-version=7\.1&\$top=500&\$skip=3$' }
+    }
+
+    It 'reads pull requests only in repositories with both Code Security and Copilot Autofix enabled' {
+        # Organization and project Autofix settings reach every repository in scope, including ones without Code Security.
+        $script:codeSecurityFeatures = @{
+            both = @{ codeSecurityEnabled = $true; autofixEnabled = $true }
+            'no-code-security' = @{ codeSecurityEnabled = $false; autofixEnabled = $true }
+            'unknown-code-security' = @{ autofixEnabled = $true }
+            'no-autofix' = @{ codeSecurityEnabled = $true; autofixEnabled = $false }
+        }
+        Mock Get-AdoPagedItem {
+            param($Uri)
+            if ($Uri -match '/_apis/projects') { @{ id = 'p1'; name = 'Mixed' }; @{ id = 'p2'; name = 'Autofix off' }; return }
+            if ($Uri -match '/p1/_apis/git/repositories\?') { foreach ($id in 'both', 'no-code-security', 'unknown-code-security', 'unread') { @{ id = $id; name = $id } }; return }
+            if ($Uri -match '/p2/_apis/git/repositories\?') { @{ id = 'no-autofix'; name = 'no-autofix' } }
+        }
+        Mock Invoke-AdoRequest {
+            param($Uri)
+            if ($Uri -match '/repositories/([^/]+)/enablement\?') {
+                if ($Matches[1] -eq 'unread') { throw 'Azure DevOps request failed (HTTP 403).' }
+                return @{ Body = @{ codeSecurityFeatures = $script:codeSecurityFeatures[$Matches[1]] }; Headers = @{} }
+            }
+            return @{ Body = @{ value = @() }; Headers = @{} }
+        }
+        $run = Get-AdoAlertCollection TestOrg @() @{}
+        Assert-MockCalled Invoke-AdoRequest -Times 1 -Exactly -ParameterFilter { $Uri -match '/pullrequests\?' }
+        Assert-MockCalled Invoke-AdoRequest -Times 1 -Exactly -ParameterFilter { $Uri -match '/p1/_apis/git/repositories/both/pullrequests\?' }
+        (@($run.Repositories | ForEach-Object { "$($_.Id)=$($_.AutofixPullRequestsRead)" }) -join ',') | Should -Be 'both=True,no-code-security=,unknown-code-security=,unread=,no-autofix='
+        (@($run.Errors | ForEach-Object { "$($_.Scope)/$($_.Repository)" }) -join ',') | Should -Be 'Feature enablement/unread'
     }
 
     It 'stops skip-based paging when the service repeats items' {

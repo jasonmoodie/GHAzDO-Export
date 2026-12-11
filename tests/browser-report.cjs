@@ -223,7 +223,16 @@ const pages = ['security-overview.html','alerts.html','alert-trends.html','autof
         assert.equal(await page.evaluate(() => typeof globalThis.injected), 'undefined');
         await select('project','API');
         assert.deepEqual(await metrics(), ['0/2','0','0','0 / 0 / 0']);
-        assert.match(await page.locator('#autofix-rows').textContent(), /No repositories with Copilot Autofix enabled/);
+        assert.match(await page.locator('#autofix-rows').textContent(), /No repositories with both Code Security and Copilot Autofix enabled/);
+        // An organization or project Autofix setting can be on where Code Security is off; neither the repository nor its pull requests count.
+        await page.evaluate(() => {
+            run.Repositories.find(repo => repo.Id === 'r3').Enablement.Autofix = true;
+            run.AutofixPullRequests.push({ProjectName:'API', RepositoryName:'Empty repository', RepositoryId:'r3', PullRequestId:16, Status:'active', CreationDate:'2026-01-09T00:00:00Z'});
+            render();
+        });
+        assert.deepEqual(await metrics(), ['0/2','0','0','0 / 0 / 0']);
+        assert.match(await page.locator('#autofix-rows').textContent(), /No repositories with both Code Security and Copilot Autofix enabled/);
+        assert.equal(await page.locator('#autofix-note').textContent(), 'Autofix enablement unknown for 1 repository; their pull requests were not searched.');
         await open(empty,'autofix-usage.html');
         assert.equal((await cells('#autofix-rows tr'))[0][3], '4', 'Autofix usage is independent of alert count');
 

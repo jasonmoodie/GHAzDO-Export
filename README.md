@@ -145,8 +145,12 @@ reports\
 
   ![Alert trends dashboard](assets/Trends-Dashboard.png)
 
-- **Autofix usage:** one row per project with at least one repository where the
-  enablement API reports Copilot Autofix as enabled. Shows the number of
+- **Autofix usage:** one row per project with at least one Autofix-enabled
+  repository, meaning the enablement API reports both Code Security and Copilot
+  Autofix as enabled. Autofix fixes code and dependency scanning alerts, which
+  need Code Security, and organization- or project-level Autofix settings apply
+  to every repository in scope. The Security overview can therefore show Copilot
+  Autofix as Enabled for a repository that isn't searched. Shows the number of
   Autofix-enabled repositories, repositories with Autofix pull requests, total
   Autofix pull requests, active/completed/abandoned counts, and the first and
   latest pull request dates in UTC, ordered by usage. Each project with Autofix
@@ -159,9 +163,14 @@ reports\
   against the GitHub Copilot ({organization}) identity, so such pull requests
   are counted too. Pull requests created before 2026-01-01 (UTC) are not read;
   the Autofix preview started in June 2026. Only Autofix-enabled repositories
-  are searched, so pull requests from repositories where Autofix was later
-  disabled, or where enablement is unknown, are not counted. Autofix runs that
+  are searched, so pull requests from repositories where either setting was
+  later turned off, or where either is unknown, are not counted. Autofix runs that
   fail or produce no code changes create no pull request and are not counted.
+  Fix generation is also billed in AI credits to the Azure subscription linked
+  to the organization, and Azure Cost Management shows that spend by project
+  ([View Autofix costs by project](https://learn.microsoft.com/en-us/azure/devops/repos/security/github-advanced-security-autofix?view=azure-devops#view-autofix-costs-by-project)).
+  This tool doesn't collect costs. Spend can't be converted into a count of
+  fixes or pull requests because the cost of each fix varies.
   Project and repository filters apply.
 
   ![Autofix usage dashboard](assets/Autofix-Usage.png)
@@ -252,12 +261,12 @@ For HTTP 403/404 responses, check access and repository settings; these response
 do not reliably distinguish missing permissions from unavailable resources.
 For throttling, retry later; this command collects sequentially.
 
-If Autofix usage is lower than expected, check the **Copilot Autofix** column
-on the Security overview: only repositories where it shows **Enabled** are
-searched. Then look for **Autofix pull requests** errors under **Resource
-coverage and collection errors**; PATs need **Code: Read** to list pull
-requests. Fixes that produce no code changes create no pull request, so they
-are not counted.
+If Autofix usage is lower than expected, check the **Code Security** and
+**Copilot Autofix** columns on the Security overview: only repositories where
+both show **Enabled** are searched. Then look for **Autofix pull requests**
+errors under **Resource coverage and collection errors**; PATs need **Code:
+Read** to list pull requests. Fixes that produce no code changes create no
+pull request, so they are not counted.
 
 ## Protect your results
 
