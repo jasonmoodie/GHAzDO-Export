@@ -125,6 +125,65 @@ Describe 'Local collection contracts' {
         $enablement.DependencyScanning | Should -BeNullOrEmpty -Because 'missing values are unknown, not disabled'
     }
 
+    It 'counts only Autofix pull requests in Autofix-enabled repositories and reports read failures' {
+        Mock Get-AdoPagedItem {
+            param($Uri)
+            if ($Uri -match '/_apis/projects') { @{ id = 'p'; name = 'Project A' }; return }
+            if ($Uri -match '/_apis/git/repositories\?') { @{ id = 'on'; name = 'Enabled' }; @{ id = 'off'; name = 'Disabled' }; @{ id = 'fail'; name = 'Failing' }; return }
+        }
+        Mock Invoke-AdoRequest {
+            param($Uri)
+            if ($Uri -match '/enablement\?') {
+                return @{ Body = @{ codeSecurityFeatures = @{ autofixEnabled = $Uri -notmatch '/repositories/off/' } }; Headers = @{} }
+            }
+            if ($Uri -match '/repositories/fail/pullrequests') {
+                if ($Uri -match '\$skip=0$') { return @{ Body = @{ value = @(@{ pullRequestId = 9; sourceRefName = 'refs/heads/copilot-autofix/x'; status = 'active' }) }; Headers = @{} } }
+                throw 'Azure DevOps request failed (HTTP 403).'
+            }
+            if ($Uri -match '\$skip=0$') {
+                return @{ Body = @{ value = @(
+                            @{ pullRequestId = 1; sourceRefName = 'refs/heads/copilot-autofix/alert-1'; status = 'completed'; creationDate = '2026-01-02T00:00:00Z' }
+                            @{ pullRequestId = 2; sourceRefName = 'refs/heads/feature'; status = 'active'; labels = @(@{ name = 'Copilot Autofix' }) }
+                        ) }; Headers = @{} }
+            }
+            if ($Uri -match '\$skip=2$') { return @{ Body = @{ value = @(@{ pullRequestId = 3; sourceRefName = 'refs/heads/copilot-autofix-like'; status = 'active' }) }; Headers = @{} } }
+            return @{ Body = @{ value = @() }; Headers = @{} }
+        }
+        $run = Get-AdoAlertCollection TestOrg @() @{}
+        (@($run.AutofixPullRequests | ForEach-Object { "$($_.RepositoryName)#$($_.PullRequestId)" }) -join ',') | Should -Be 'Enabled#1,Enabled#2,Failing#9'
+        $run.AutofixPullRequests[0].CreationDate | Should -Be '2026-01-02T00:00:00Z'
+        (@($run.Repositories | ForEach-Object { "$($_.AutofixPullRequestsRead)" }) -join ',') | Should -Be 'True,,False'
+        @($run.Errors).Count | Should -Be 1
+        $run.Errors[0].Scope | Should -Be 'Autofix pull requests'
+        $run.Errors[0].Repository | Should -Be 'Failing'
+        Assert-MockCalled Invoke-AdoRequest -Times 0 -Exactly -ParameterFilter { $Uri -match '/repositories/off/pullrequests' }
+        Assert-MockCalled Invoke-AdoRequest -Times 1 -ParameterFilter { $Uri -match '^https://dev\.azure\.com/TestOrg/p/_apis/git/repositories/on/pullrequests\?searchCriteria\.status=all&searchCriteria\.minTime=2026-01-01T00:00:00Z&api-version=7\.1&\$top=500&\$skip=3$' }
+    }
+
+    It 'stops skip-based paging when the service repeats items' {
+        Mock Invoke-AdoRequest { @{ Body = @{ value = @(@{ pullRequestId = 1 }) }; Headers = @{} } }
+        { @(Get-AdoSkipPagedItem -Uri 'https://example.test/items?a=1' -Headers @{} -KeyName 'pullRequestId') } | Should -Throw '*repeated*'
+        Assert-MockCalled Invoke-AdoRequest -Times 2 -Exactly
+    }
+
+    It 'skips an item repeated when a new pull request shifts the next skip-based page' {
+        Mock Invoke-AdoRequest {
+            param($Uri)
+            if ($Uri -match '\$skip=0$') { return @{ Body = @{ value = @(@{ pullRequestId = 5 }, @{ pullRequestId = 4 }) }; Headers = @{} } }
+            if ($Uri -match '\$skip=2$') { return @{ Body = @{ value = @(@{ pullRequestId = 4 }, @{ pullRequestId = 3 }) }; Headers = @{} } }
+            return @{ Body = @{ value = @() }; Headers = @{} }
+        }
+        $items = @(Get-AdoSkipPagedItem -Uri 'https://example.test/items?a=1' -Headers @{} -KeyName 'pullRequestId' -PageSize 2)
+        ($items.pullRequestId -join ',') | Should -Be '5,4,3'
+        Assert-MockCalled Invoke-AdoRequest -Times 3 -Exactly
+        Assert-MockCalled Invoke-AdoRequest -Times 1 -Exactly -ParameterFilter { $Uri -match '\$skip=4$' }
+    }
+
+    It 'rejects skip-paged items without a key value' {
+        Mock Invoke-AdoRequest { @{ Body = @{ value = @(@{ pullRequestId = 1 }, @{ status = 'active' }) }; Headers = @{} } }
+        { @(Get-AdoSkipPagedItem -Uri 'https://example.test/items?a=1' -Headers @{} -KeyName 'pullRequestId') } | Should -Throw '*without a pullRequestId value*'
+    }
+
     It 'preserves discovered projects after a later discovery-page failure' {
         Mock Get-AdoPagedItem {
             param($Uri)
@@ -162,7 +221,7 @@ Describe 'Report file contracts' {
         $rows[6].FirstDetectionDate | Should -BeExactly 'invalid'
         $rows[6].Title | Should -Match '</script><img'
         $rows[0].PSObject.Properties.Name -join ',' | Should -Be 'ProjectName,RepositoryName,RepositoryId,AlertId,AlertType,Title,Severity,State,Tool,FirstDetectionDate,LastDetectionDate,IntroductionDate,GitRef,Confidence,AlertUrl'
-        foreach ($file in 'security-overview.html', 'alerts.html', 'alert-trends.html') {
+        foreach ($file in 'security-overview.html', 'alerts.html', 'alert-trends.html', 'autofix-usage.html') {
             $html = Get-Content -LiteralPath (Join-Path $folder $file) -Raw
             $html | Should -Not -Match '</script><img'
             $html | Should -Not -Match '<script[^>]+src=|<link[^>]+href=|fetch\('
@@ -206,23 +265,24 @@ Describe 'Report file contracts' {
 
 Describe 'Public command end-to-end' {
     It 'persists correct files and exit status for <Scenario>' -TestCases @(
-        @{ Scenario = 'Complete'; ExitCode = 0; Alerts = 1; Errors = 0 }
-        @{ Scenario = 'Partial'; ExitCode = 1; Alerts = 1; Errors = 1 }
-        @{ Scenario = 'Empty'; ExitCode = 0; Alerts = 0; Errors = 0 }
-        @{ Scenario = 'DiscoveryFailure'; ExitCode = 1; Alerts = 0; Errors = 1 }
-        @{ Scenario = 'Unauthorized'; ExitCode = 1; Alerts = 0; Errors = 2 }
+        @{ Scenario = 'Complete'; ExitCode = 0; Alerts = 1; Errors = 0; AutofixPullRequests = 1 }
+        @{ Scenario = 'Partial'; ExitCode = 1; Alerts = 1; Errors = 1; AutofixPullRequests = 1 }
+        @{ Scenario = 'Empty'; ExitCode = 0; Alerts = 0; Errors = 0; AutofixPullRequests = 1 }
+        @{ Scenario = 'DiscoveryFailure'; ExitCode = 1; Alerts = 0; Errors = 1; AutofixPullRequests = 0 }
+        @{ Scenario = 'Unauthorized'; ExitCode = 1; Alerts = 0; Errors = 2; AutofixPullRequests = 0 }
     ) {
-        param($Scenario, $ExitCode, $Alerts, $Errors)
+        param($Scenario, $ExitCode, $Alerts, $Errors, $AutofixPullRequests)
         $root = Join-Path $TestDrive $Scenario
         $output = & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Invoke-FixtureRun.ps1') -OutputPath $root -Scenario $Scenario 2>&1
         $LASTEXITCODE | Should -Be $ExitCode
         $folder = @(Get-ChildItem -LiteralPath $root -Directory)[0].FullName
-        @(Get-ChildItem -LiteralPath $folder -File).Count | Should -Be 4
+        @(Get-ChildItem -LiteralPath $folder -File).Count | Should -Be 5
         $rows = @(Import-Csv -LiteralPath (Join-Path $folder 'All-ADO-Alerts.csv'))
         $rows.Count | Should -Be $Alerts
         $html = Get-Content -LiteralPath (Join-Path $folder 'alerts.html') -Raw
         $data = [regex]::Match($html, '(?s)<script id="report-data" type="application/json">(.*?)</script>').Groups[1].Value | ConvertFrom-Json
         $data.Errors.Count | Should -Be $Errors
+        $data.AutofixPullRequests.Count | Should -Be $AutofixPullRequests
         if ($Alerts) {
             $rows[0].IntroductionDate | Should -BeExactly '2025-12-01T00:00:45.1234567Z'
             $rows[0].FirstDetectionDate | Should -Match '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{7}Z$'

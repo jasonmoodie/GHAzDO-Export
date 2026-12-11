@@ -4,7 +4,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const [modulePath, executablePath, complete, partial, empty, volume, partialEmpty, closed] = process.argv.slice(2);
 const { chromium } = require(modulePath);
-const pages = ['security-overview.html','alerts.html','alert-trends.html'];
+const pages = ['security-overview.html','alerts.html','alert-trends.html','autofix-usage.html'];
 
 (async () => {
     const browser = await chromium.launch({
@@ -31,7 +31,7 @@ const pages = ['security-overview.html','alerts.html','alert-trends.html'];
         // Alerts: opens on active alerts in remediation priority order.
         await open(complete);
         assert.match(await page.locator('#heading').textContent(), /^Alerts$/);
-        assert.equal(await page.locator('nav a').count(), 4);
+        assert.equal(await page.locator('nav a').count(), 5);
         assert.equal(await page.locator('#state').inputValue(), 'active');
         assert.deepEqual(await metrics(), ['5','5','1 / 2','0 / 0','7.0']);
         const priorityIds = await page.locator('#alerts td.title > a').allTextContents();
@@ -40,6 +40,7 @@ const pages = ['security-overview.html','alerts.html','alert-trends.html'];
         assert.equal(await page.locator('#alerts details').first().getAttribute('open'), '');
         assert.match(await page.locator('#alerts details').first().textContent(), /Upgrade to a compatible fixed version/);
         assert.match(await page.locator('#coverage-summary').textContent(), /3\/3 repositories read completely/);
+        assert.match(await page.locator('#coverage-summary').textContent(), /Autofix pull requests read for 1\/1 Autofix-enabled repositories;/);
         assert.equal(await page.locator('#coverage.partial').count(), 0);
         assert.equal(await page.locator('img').count(), 0);
         assert.equal(await page.evaluate(() => typeof globalThis.injected), 'undefined');
@@ -109,6 +110,9 @@ const pages = ['security-overview.html','alerts.html','alert-trends.html'];
             ['API','Service','High','1','0','1','0','0','5',...Array(7).fill('Unknown')],
             ['API','Empty repository','Clear','0','0','0','0','0','-','Enabled',...Array(6).fill('Disabled')]
         ]);
+        if (process.env.REPORT_SCREENSHOT_DIR) {
+            await page.locator('#overview').screenshot({path:path.join(process.env.REPORT_SCREENSHOT_DIR,'security-overview-panel.png')});
+        }
         await select('project','API');
         assert.match(await overviewRows.nth(0).locator('h2').first().textContent(), /Risk 2 repositories/);
         assert.deepEqual(await legendItems('#overview .overview-row:nth-child(4)'), ['Repositories with secrets detected0','Secret Protection enabled1/2','Push protection0/2']);
@@ -182,12 +186,57 @@ const pages = ['security-overview.html','alerts.html','alert-trends.html'];
         assert.equal(await page.locator('#open-trend-total').textContent(), '1');
         assert.equal(await page.locator('#open-trend-empty').isVisible(), true);
 
+        // Autofix usage: one row per project with Autofix enabled, ordered by usage.
+        await open(complete,'autofix-usage.html');
+        assert.equal(await page.locator('nav a[aria-current="page"]').textContent(), 'Autofix usage');
+        assert.equal(await page.locator('#severity').isVisible(), false);
+        assert.equal(await page.locator('#findings').isVisible(), false);
+        assert.deepEqual(await metrics(), ['1/3','1','4','1 / 2 / 1']);
+        assert.deepEqual(await cells('#autofix-rows > tr:not(.autofix-pulls)'), [['Web & UI','1','1','4','1','2','1','2025-12-20','2026-01-08']]);
+        assert.equal(await page.locator('#autofix-note').textContent(), 'Autofix enablement unknown for 1 repository; their pull requests were not searched.');
+        // Each project lists its Autofix pull requests, newest first, behind a collapsed disclosure.
+        const pullList = page.locator('#autofix-rows > tr.autofix-pulls details');
+        const pullRows = () => cells('#autofix-rows .autofix-pulls tbody tr');
+        assert.equal(await pullList.count(), 1);
+        assert.equal(await pullList.getAttribute('open'), null);
+        assert.equal(await pullList.locator('summary').textContent(), 'View 4 Autofix pull requests');
+        await pullList.locator('summary').click();
+        assert.deepEqual(await pullRows(), [
+            ['Portal','!13','completed','2026-01-08'],['Portal','!11','active','2026-01-03'],
+            ['Portal','!12','completed','2025-12-20'],['Portal','!14','abandoned','Unknown']
+        ]);
+        const pullLink = pullList.locator('a').first();
+        assert.equal(await pullLink.getAttribute('href'), 'https://dev.azure.com/TestOrg/p1/_git/r1/pullrequest/13');
+        assert.equal(await pullLink.getAttribute('target'), '_blank');
+        assert.match(await pullLink.getAttribute('rel'), /\bnoopener\b/);
+        if (process.env.REPORT_SCREENSHOT_DIR) {
+            await page.locator('#autofix-report > section').screenshot({path:path.join(process.env.REPORT_SCREENSHOT_DIR,'autofix-usage-panel.png')});
+        }
+        await page.evaluate(() => {
+            run.AutofixPullRequests.push({ProjectName:'Web & UI', RepositoryName:'<img src=x onerror="globalThis.injected=true">', RepositoryId:'r1',
+                PullRequestId:15, Status:'active', CreationDate:'2026-01-09T00:00:00Z'});
+            render();
+        });
+        await pullList.locator('summary').click();
+        assert.deepEqual((await pullRows())[0], ['<img src=x onerror="globalThis.injected=true">','!15','active','2026-01-09']);
+        assert.equal(await page.locator('img').count(), 0);
+        assert.equal(await page.evaluate(() => typeof globalThis.injected), 'undefined');
+        await select('project','API');
+        assert.deepEqual(await metrics(), ['0/2','0','0','0 / 0 / 0']);
+        assert.match(await page.locator('#autofix-rows').textContent(), /No repositories with Copilot Autofix enabled/);
+        await open(empty,'autofix-usage.html');
+        assert.equal((await cells('#autofix-rows tr'))[0][3], '4', 'Autofix usage is independent of alert count');
+
         await open(partial,'security-overview.html');
         assert.match(await page.locator('#filter-summary').textContent(), /Coverage is incomplete/);
         assert.deepEqual(await overviewRows.first().locator(':scope > div').first().locator('.legend li').allTextContents(),
             ['Critical1','High0','Medium0','Low0','Incomplete2','Unknown0','Clear0']);
         const partialRisks = (await cells('#repo-rows tr')).map(row => [row[2],row[3]]);
         assert.deepEqual(partialRisks, [['Critical','4'],['Incomplete (highest observed: High)','1'],['Incomplete','0']]);
+        await open(partial,'autofix-usage.html');
+        assert.match(await page.locator('#coverage-summary').textContent(), /Autofix pull requests read for 0\/1 Autofix-enabled repositories;/);
+        assert.equal(await page.locator('#autofix-note').textContent(), 'Autofix enablement unknown for 1 repository; their pull requests were not searched.'
+            + ' Autofix pull requests could not be fully read for 1 repository; counts may be understated.');
         await open(empty,'security-overview.html');
         assert.deepEqual(await page.locator('#overview .overview-row').first().locator(':scope > div').first().locator('.legend li').allTextContents(), ['Critical0','High0','Medium0','Low0','Unknown1','Clear2']);
         await open(empty,'alert-trends.html');
@@ -239,12 +288,52 @@ const pages = ['security-overview.html','alerts.html','alert-trends.html'];
         if (process.env.REPORT_SCREENSHOT_DIR) {
             for (const file of pages) {
                 await open(complete,file);
+                if (file === 'autofix-usage.html') await page.locator('#autofix-rows .autofix-pulls summary').click();
                 await page.screenshot({path:path.join(process.env.REPORT_SCREENSHOT_DIR,file.replace('.html','.png')),fullPage:true});
             }
         }
+
+        // The offline theme switch carries across report links without changing the CSV link or filters.
+        await open(partial);
+        const themeToggle = page.getByRole('switch', { name: 'Dark mode', exact: true });
+        const style = (selector, property) => page.locator(selector).first().evaluate(
+            (element, property) => getComputedStyle(element).getPropertyValue(property), property);
+        const palette = () => Promise.all(['html', '#coverage', '#project', '#findings th']
+            .map(selector => style(selector, 'background-color')));
+        const darkPalette = await palette();
+        assert.equal(await style('html','color-scheme'), 'dark');
+        assert.equal(await themeToggle.getAttribute('aria-checked'), 'true');
+        await select('state','');
+        await themeToggle.focus();
+        await page.keyboard.press('Space');
+        assert.equal(await themeToggle.getAttribute('aria-checked'), 'false');
+        assert.equal(await style('html','color-scheme'), 'light');
+        (await palette()).forEach((color,index) => assert.notEqual(color,darkPalette[index]));
+        assert.equal(await page.locator('#state').inputValue(), '');
+        assert.equal(await page.locator('nav a', { hasText: 'Download full CSV' }).getAttribute('href'), 'All-ADO-Alerts.csv');
+        await page.reload();
+        assert.equal(await themeToggle.getAttribute('aria-checked'), 'false');
+        for (const file of pages) {
+            await page.locator(`nav a[href^="${file}"]`).click();
+            assert.equal(await themeToggle.getAttribute('aria-checked'), 'false');
+            assert.equal(await style('html','color-scheme'), 'light');
+            assert.equal(await page.locator(`nav a[aria-current="page"][href^="${file}"]`).count(), 1);
+        }
+        await page.locator('nav a', { hasText: 'Alert trends' }).click();
+        const lightChartFill = await style('.trend-age-new .trend-area','fill');
+        await themeToggle.click();
+        assert.equal(await themeToggle.getAttribute('aria-checked'), 'true');
+        assert.notEqual(await style('.trend-age-new .trend-area','fill'), lightChartFill);
+        await page.emulateMedia({ media: 'print' });
+        assert.equal(await style('html','color-scheme'), 'light');
+        assert.equal(await themeToggle.isVisible(), false);
+        await page.emulateMedia({ media: 'screen' });
+        await page.locator('nav a', { hasText: /^Alerts$/ }).click();
+        assert.deepEqual(await palette(), darkPalette);
+
         assert.deepEqual(errors, [], 'No browser script/CSP errors');
         assert.deepEqual(externalRequests, [], 'Reports must not request external resources');
-        console.log('Browser checks passed: offline HTML, exact KPIs, filters and defaults, sorting, links, pagination, priority ordering, guidance, security overview, repository table, alert trends, age-grouped area chart and daily data, hostile text, empty/partial runs, and mobile layout.');
+        console.log('Browser checks passed: offline HTML, exact KPIs, filters and defaults, sorting, links, pagination, priority ordering, guidance, security overview, repository table, alert trends, age-grouped area chart and daily data, Autofix usage, hostile text, empty/partial runs, mobile layout, and theme switching.');
         await context.close();
     } finally {
         await browser.close();

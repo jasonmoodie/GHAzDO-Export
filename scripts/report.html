@@ -5,61 +5,102 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Advanced Security | Local report</title>
+<script>
+const lightThemeHash = '#theme=light';
+if (location.hash === lightThemeHash) document.documentElement.dataset.theme = 'light';
+</script>
 <style>
-:root{font:15px/1.5 system-ui,Segoe UI,sans-serif;color:#17283f;background:#f3f6fa;color-scheme:light}
+:root{
+font:15px/1.5 system-ui,Segoe UI,sans-serif;color:var(--text);background:var(--page);color-scheme:light;
+--page:#f3f6fa;--surface:#fff;--text:#17283f;--muted:#52657b;--link:#075ca8;--metric:#153b69;
+--border:#d5deea;--divider:#dce4ef;--control-border:#9aacc0;--badge-border:#bdcad9;--focus:#096ec7;
+--success:#137856;--danger:#a81d36;--warning:#b34609;--warning-bg:#fff3e5;
+--track:#edf1f7;--stack:#e3e8ef;--bar:#2365a8;--bar-high:#bb5408;--bar-medium:#876500;--bar-low:#276b8d;
+--risk-critical:#82071e;--risk-high:#cf222e;--risk-medium:#e16f24;--risk-low:#d4a72c;--risk-other:#8250df;
+--risk-incomplete:#9a6700;--risk-unknown:#59636e;--risk-clear:#2da44e;--risk-enabled:#2f81f7;
+--trend-90:#bf3989;--trend-90-fill:#fbe2f1;--trend-60:#d76c25;--trend-60-fill:#fff1df;
+--trend-30:#4b9d59;--trend-30-fill:#e5f4e3;--trend-new:#388bfd;--trend-new-fill:#e0f2fc
+}
+@media screen{
+:root:not([data-theme="light"]){
+color-scheme:dark;
+--page:#0f1724;--surface:#172335;--text:#e6edf7;--muted:#b5c3d6;--link:#92ccff;--metric:#b7d9ff;
+--border:#34445a;--divider:#354761;--control-border:#7186a1;--badge-border:#5b708d;--focus:#78bfff;
+--success:#61d6a5;--danger:#ff8797;--warning:#f6ae66;--warning-bg:#372814;
+--track:#28384d;--stack:#28384d;--bar:#72b6ff;--bar-high:#f59b5e;--bar-medium:#e5be54;--bar-low:#73bedb;
+--risk-critical:#f17ca9;--risk-high:#ff907e;--risk-medium:#f9b66d;--risk-low:#e6d66e;--risk-other:#bd9bff;
+--risk-incomplete:#d5a362;--risk-unknown:#9ba9bc;--risk-clear:#66cf91;--risk-enabled:#75b5ff;
+--trend-90:#f38acb;--trend-90-fill:#542649;--trend-60:#fbb278;--trend-60-fill:#533520;
+--trend-30:#86d897;--trend-30-fill:#234a36;--trend-new:#79b8ff;--trend-new-fill:#233f61
+}
+}
 *{box-sizing:border-box}body{margin:0}header{background:#102844;color:#fff;padding:2rem max(1.5rem,calc((100vw - 1440px)/2))}
 header p{color:#d0dfef}h1{font-size:2rem;margin:.5rem 0}h2{font-size:1.3rem}h3{font-size:1rem}
-nav{display:flex;gap:1rem;flex-wrap:wrap}a{color:#075ca8}header a{color:#a7d9ff}main{max-width:1488px;margin:auto;padding:1.5rem}
+nav{display:flex;gap:1rem;flex-wrap:wrap}a{color:var(--link)}header a{color:#a7d9ff}main{max-width:1488px;margin:auto;padding:1.5rem}
+.header-top{display:flex;align-items:center;justify-content:space-between;gap:.5rem 1rem;flex-wrap:wrap}
 .eyebrow{text-transform:uppercase;letter-spacing:.13em;font-size:.8rem;color:#97d7ff}
-.panel,.card{background:white;border:1px solid #d5deea;border-radius:10px;padding:1.2rem;margin-bottom:1.3rem}
-.banner{border-left:6px solid #137856}.banner.partial{border-color:#b34609;background:#fff3e5}
-.muted,small{color:#52657b}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem}
-.card strong{display:block;font-size:1.9rem;color:#153b69}.card span{font-size:.85rem}
+.panel,.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1.2rem;margin-bottom:1.3rem}
+.banner{border-left:6px solid var(--success)}.banner.partial{border-color:var(--warning);background:var(--warning-bg)}
+.muted,small{color:var(--muted)}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem}
+.card strong{display:block;font-size:1.9rem;color:var(--metric)}.card span{font-size:.85rem}
 .filters{display:flex;gap:1rem;flex-wrap:wrap;align-items:end}label{display:flex;flex-direction:column;gap:.3rem}
-select,input,button{font:inherit;border:1px solid #9aacc0;border-radius:5px;padding:.45rem;background:#fff;color:#17283f;max-width:100%}
+select,input,button{font:inherit;border:1px solid var(--control-border);border-radius:5px;padding:.45rem;background:var(--surface);color:var(--text);max-width:100%}
 button{cursor:pointer}button:disabled{opacity:.5;cursor:default}input{min-width:220px}
-:focus-visible{outline:3px solid #096ec7;outline-offset:3px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+header :focus-visible{outline-color:#a7d9ff}
+#theme-toggle{display:inline-flex;align-items:center;gap:.45rem;background:transparent;border:0;color:inherit;font-size:.85rem;padding:.35rem;white-space:nowrap}
+.theme-track{display:grid;align-items:center;width:2.5rem;height:1.35rem;padding:.15rem;border:1px solid #a7d9ff;border-radius:1rem}
+.theme-track::before{content:"";box-sizing:border-box;justify-self:start;width:.9rem;height:.9rem;border:1px solid #a7d9ff;border-radius:50%;background:#a7d9ff}
+#theme-toggle[aria-checked="true"] .theme-track{background:#a7d9ff}
+#theme-toggle[aria-checked="true"] .theme-track::before{justify-self:end;border-color:#102844;background:#102844}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:1.3rem}.grid>*,.overview-row>*{min-width:0}
-.track{background:#edf1f7;border-radius:5px;overflow:hidden}.bar{height:20px;min-width:0;background:#2365a8}
-.critical{background:#a81d36}.high{background:#bb5408}.medium{background:#876500}.low{background:#276b8d}
-.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{text-align:left;padding:.75rem;border-bottom:1px solid #dce4ef;vertical-align:top}
-th{background:#f3f6fa;white-space:nowrap}th button{border:0;background:none;font-weight:bold;padding:0}
-td.title{min-width:240px;overflow-wrap:anywhere}.badge{display:inline-block;border:1px solid #bdcad9;border-radius:12px;padding:.1rem .5rem;font-size:.8rem;white-space:nowrap}
+.track{background:var(--track);border-radius:5px;overflow:hidden}.bar{height:20px;min-width:0;background:var(--bar)}
+.critical{background:var(--danger)}.high{background:var(--bar-high)}.medium{background:var(--bar-medium)}.low{background:var(--bar-low)}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{text-align:left;padding:.75rem;border-bottom:1px solid var(--divider);vertical-align:top}
+th{background:var(--page);white-space:nowrap}th button{border:0;background:none;font-weight:bold;padding:0}
+td.title{min-width:240px;overflow-wrap:anywhere}.badge{display:inline-block;border:1px solid var(--badge-border);border-radius:12px;padding:.1rem .5rem;font-size:.8rem;white-space:nowrap}
 .pagination{display:flex;gap:1rem;align-items:center;justify-content:end;margin-top:1rem}
-td.title summary{cursor:pointer;color:#075ca8;font-size:.85rem;margin-top:.3rem}td.title details p{margin:.4rem 0}
+td.title summary{cursor:pointer;color:var(--link);font-size:.85rem;margin-top:.3rem}td.title details p{margin:.4rem 0}
 .coverage-list{max-height:300px;overflow:auto}.status{font-weight:bold}.empty{padding:1.5rem;text-align:center}
-[hidden]{display:none!important}footer{padding:1rem 0;color:#52657b;font-size:.85rem}
+[hidden]{display:none!important}footer{padding:1rem 0;color:var(--muted);font-size:.85rem}
 nav a[aria-current="page"]{color:#fff;font-weight:bold;text-decoration:none}
-.stack{display:flex;height:12px;background:#e3e8ef;border-radius:6px;overflow:hidden;margin:.6rem 0}
-.seg{height:100%}.seg+.seg{border-left:2px solid #fff}
-.seg-critical{background:#82071e}.seg-high{background:#cf222e}.seg-medium{background:#e16f24}.seg-low{background:#d4a72c}
-.seg-other{background:#8250df}.seg-incomplete{background:#9a6700}.seg-unknown{background:#59636e}.seg-clear{background:#2da44e}.seg-enabled{background:#2f81f7}
+.stack{display:flex;height:12px;background:var(--stack);border-radius:6px;overflow:hidden;margin:.6rem 0}
+.seg{height:100%}.seg+.seg{border-left:2px solid var(--surface)}
+.seg-critical{background:var(--risk-critical)}.seg-high{background:var(--risk-high)}.seg-medium{background:var(--risk-medium)}.seg-low{background:var(--risk-low)}
+.seg-other{background:var(--risk-other)}.seg-incomplete{background:var(--risk-incomplete)}.seg-unknown{background:var(--risk-unknown)}.seg-clear{background:var(--risk-clear)}.seg-enabled{background:var(--risk-enabled)}
 .legend{list-style:none;display:flex;flex-wrap:wrap;gap:.3rem 1.2rem;padding:0;margin:.4rem 0}
 .legend li{display:flex;align-items:center;gap:.4rem}.dot{width:10px;height:10px;border-radius:50%;flex:none}
-.overview-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem 3rem;padding:1rem 0}.overview-row+.overview-row{border-top:1px solid #dce4ef}
-.overview-row h2{margin:.2rem 0}.overview-row h2 span{font-weight:normal;color:#52657b}.overview-row p{margin:.2rem 0}.align-bar{padding-top:2.35rem}
-.state-enabled{color:#137856;font-weight:bold}.state-disabled{color:#a81d36}.state-unknown{color:#52657b;font-style:italic}
-.mini{display:flex;align-items:center;gap:.5rem}.mini .track{flex:1;min-width:60px}.mini .bar{height:12px}.bar.fixed{background:#137856}#repo-head th{white-space:normal}td small{display:block}
+.overview-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem 3rem;padding:1rem 0}.overview-row+.overview-row{border-top:1px solid var(--divider)}
+.overview-row h2{margin:.2rem 0}.overview-row h2 span{font-weight:normal;color:var(--muted)}.overview-row p{margin:.2rem 0}.align-bar{padding-top:2.35rem}
+.state-enabled{color:var(--success);font-weight:bold}.state-disabled{color:var(--danger)}.state-unknown{color:var(--muted);font-style:italic}
+.mini{display:flex;align-items:center;gap:.5rem}.mini .track{flex:1;min-width:60px}.mini .bar{height:12px}.bar.fixed{background:var(--success)}#repo-head th{white-space:normal}td small{display:block}
 .trend-heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem 1rem;flex-wrap:wrap}.trend-heading h2,.trend-heading p{margin:0}
-.trend-total{display:flex;align-items:baseline;gap:.7rem;flex-wrap:wrap;margin:.6rem 0}.trend-total strong{font-size:2rem;font-weight:600}.trend-total span{font-size:.85rem;color:#52657b}
-.trend-age90{--trend-color:#bf3989;--trend-fill:#fbe2f1;--trend-dash:2 4}.trend-age60{--trend-color:#d76c25;--trend-fill:#fff1df;--trend-dash:none}
-.trend-age30{--trend-color:#4b9d59;--trend-fill:#e5f4e3;--trend-dash:7 6}.trend-age-new{--trend-color:#388bfd;--trend-fill:#e0f2fc;--trend-dash:2 4}
+.trend-total{display:flex;align-items:baseline;gap:.7rem;flex-wrap:wrap;margin:.6rem 0}.trend-total strong{font-size:2rem;font-weight:600}.trend-total span{font-size:.85rem;color:var(--muted)}
+.trend-age90{--trend-color:var(--trend-90);--trend-fill:var(--trend-90-fill);--trend-dash:2 4}.trend-age60{--trend-color:var(--trend-60);--trend-fill:var(--trend-60-fill);--trend-dash:none}
+.trend-age30{--trend-color:var(--trend-30);--trend-fill:var(--trend-30-fill);--trend-dash:7 6}.trend-age-new{--trend-color:var(--trend-new);--trend-fill:var(--trend-new-fill);--trend-dash:2 4}
 .trend-legend{font-size:.85rem;margin:.8rem 0}.trend-legend strong{font-weight:normal}.trend-legend .dot{width:11px;height:11px;background:var(--trend-fill);border:2px solid var(--trend-color)}
 .trend-legend .trend-age90,.trend-legend .trend-age-new{border-style:dotted}.trend-legend .trend-age30{border-style:dashed}
-.trend-chart{display:block;width:100%;height:300px}.trend-chart text{fill:#52657b;font:12px system-ui,Segoe UI,sans-serif}
-.trend-grid{stroke:#dce4ef;stroke-dasharray:2 3}.trend-area{fill:var(--trend-fill);fill-opacity:.75}
+.trend-chart{display:block;width:100%;height:300px}.trend-chart text{fill:var(--muted);font:12px system-ui,Segoe UI,sans-serif}
+.trend-grid{stroke:var(--divider);stroke-dasharray:2 3}.trend-area{fill:var(--trend-fill);fill-opacity:.75}
 .trend-line{fill:none;stroke:var(--trend-color);stroke-width:2;stroke-dasharray:var(--trend-dash);stroke-linejoin:round}
-.trend-data{margin-top:1rem}.trend-data summary{cursor:pointer;color:#075ca8}
+.trend-data{margin-top:1rem}.trend-data summary{cursor:pointer;color:var(--link)}
+#autofix-rows tr.with-pulls>td{border-bottom:0}#autofix-rows tr.autofix-pulls>td{padding-top:0}
+.autofix-pulls summary{cursor:pointer;color:var(--link);font-size:.85rem}.autofix-pulls table{margin-top:.5rem}
 @media(max-width:800px){.grid,.overview-row{grid-template-columns:1fr}main{padding:1rem}header{padding:1.5rem}h1{font-size:1.6rem}}
-@media print{header{background:white;color:#17283f}header p{color:#17283f}.filters,.pagination,nav{display:none}.panel,.card{break-inside:avoid}.scroll,.coverage-list{overflow:visible;max-height:none}}
+@media print{header{background:var(--surface);color:var(--text)}header p,.eyebrow{color:var(--text)}.filters,.pagination,nav,#theme-toggle{display:none}.panel,.card{break-inside:avoid}.scroll,.coverage-list{overflow:visible;max-height:none}}
 </style>
 </head>
 <body data-report="__REPORT_KIND__">
 <header>
+<div class="header-top">
 <div class="eyebrow">Advanced Security for Azure DevOps</div>
+<button id="theme-toggle" type="button" role="switch" aria-checked="true" hidden>
+<span class="theme-track" aria-hidden="true"></span> Dark mode
+</button>
+</div>
 <h1 id="heading">Local security report</h1>
 <p id="metadata"></p>
-<nav aria-label="Reports"><a href="security-overview.html">Security overview</a><a href="alerts.html">Alerts</a><a href="alert-trends.html">Alert trends</a><a href="All-ADO-Alerts.csv">Download full CSV</a></nav>
+<nav aria-label="Reports"><a href="security-overview.html">Security overview</a><a href="alerts.html">Alerts</a><a href="alert-trends.html">Alert trends</a><a href="autofix-usage.html">Autofix usage</a><a href="All-ADO-Alerts.csv">Download full CSV</a></nav>
 </header>
 <main>
 <noscript><div class="panel banner partial">JavaScript is required to display this self-contained report. The CSV is available through the link above.</div></noscript>
@@ -113,6 +154,17 @@ Feature states come from the repository enablement API; CodeQL default setup ref
 <section class="panel"><h2>Time to remediate by type</h2><div class="scroll"><table><thead><tr><th>Type</th><th>Fixed</th><th>Mean days</th><th>Median days</th></tr></thead><tbody id="ttr-type"></tbody></table></div></section>
 </div>
 </div>
+<div id="autofix-report" hidden>
+<section class="panel" aria-labelledby="autofix-title"><h2 id="autofix-title">Copilot Autofix usage by project</h2>
+<p class="muted">Counts pull requests opened by Copilot Autofix (source branch <code>copilot-autofix/...</code> or the <strong>Copilot Autofix</strong> label) in repositories where the enablement API reports Autofix as enabled.
+Repositories with Autofix disabled or unknown are not searched. Autofix runs that fail or produce no code changes create no pull request and are not counted.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Project</th><th scope="col">Autofix-enabled repositories</th><th scope="col">Repositories with Autofix PRs</th><th scope="col">Autofix PRs</th><th scope="col">Active</th><th scope="col">Completed</th><th scope="col">Abandoned</th><th scope="col">First PR (UTC)</th><th scope="col">Latest PR (UTC)</th></tr></thead>
+<tbody id="autofix-rows"></tbody>
+</table></div>
+<p id="autofix-note" class="muted"></p>
+</section>
+</div>
 <section id="findings" class="panel" aria-labelledby="findings-title" hidden>
 <h2 id="findings-title">Alerts</h2><p id="ordering" class="muted"></p>
 <div id="alert-table" class="scroll"><table>
@@ -137,7 +189,7 @@ Security findings are sensitive. Filters change only what is displayed. Every HT
 <script>
 'use strict';
 const run = JSON.parse(document.getElementById('report-data').textContent);
-const kind = ['overview','alerts','trends'].includes(document.body.dataset.report) ? document.body.dataset.report : 'overview';
+const kind = ['overview','alerts','trends','autofix'].includes(document.body.dataset.report) ? document.body.dataset.report : 'overview';
 const alertPage = kind === 'alerts';
 const byId = id => document.getElementById(id);
 const normalized = value => String(value ?? '').trim().toLowerCase();
@@ -174,30 +226,59 @@ function element(tag, text, className) {
     if (className) node.className = className;
     return node;
 }
-function alertLink(alert) {
-    const link = element('a', `#${alert.AlertId} ${label(alert.Title)}`);
+function repositoryLink(item, text, path, search = {}) {
+    const link = element('a', text);
     // Reconstruct from identifiers instead of trusting arbitrary URLs in API fields.
     const url = new URL(`https://dev.azure.com/${encodeURIComponent(run.Organization)}/${encodeURIComponent(
-        run.Projects.find(project => project.Name === alert.ProjectName)?.Id ?? alert.ProjectName
-    )}/_git/${encodeURIComponent(alert.RepositoryId)}/alerts`);
-    url.searchParams.set('alertId', String(alert.AlertId));
+        run.Projects.find(project => project.Name === item.ProjectName)?.Id ?? item.ProjectName
+    )}/_git/${encodeURIComponent(item.RepositoryId)}/${path}`);
+    for (const [name,value] of Object.entries(search)) url.searchParams.set(name, String(value));
     link.href = url.href; link.target = '_blank'; link.rel = 'noopener noreferrer';
     return link;
 }
-const headings = {overview:'Security overview', alerts:'Alerts', trends:'Alert trends'};
+function alertLink(alert) {
+    return repositoryLink(alert, `#${alert.AlertId} ${label(alert.Title)}`, 'alerts', {alertId: alert.AlertId});
+}
+function pullRequestLink(pull) {
+    return repositoryLink(pull, `!${pull.PullRequestId}`, `pullrequest/${encodeURIComponent(pull.PullRequestId)}`);
+}
+const headings = {overview:'Security overview', alerts:'Alerts', trends:'Alert trends', autofix:'Autofix usage'};
 byId('heading').textContent = headings[kind] ?? headings.overview;
 document.querySelectorAll('nav a').forEach(link => { if (link.getAttribute('href') === location.pathname.split('/').pop()) link.setAttribute('aria-current','page'); });
+const themeToggle = byId('theme-toggle');
+const reportLinks = document.querySelectorAll('nav a[href$=".html"]');
+function syncTheme() {
+    const dark = location.hash !== lightThemeHash;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    themeToggle.setAttribute('aria-checked',String(dark));
+    for (const link of reportLinks) {
+        const file = link.getAttribute('href').split('#')[0];
+        link.setAttribute('href',file + (dark ? '' : lightThemeHash));
+    }
+}
+themeToggle.addEventListener('click',() => {
+    // Carry the theme between file URLs without relying on browser storage.
+    const url = new URL(location.href);
+    url.hash = url.hash === lightThemeHash ? '' : lightThemeHash;
+    history.replaceState(null,'',url);
+    syncTheme();
+});
+window.addEventListener('hashchange',syncTheme);
+syncTheme();
+themeToggle.hidden = false;
 document.title = `${run.Organization} | ${byId('heading').textContent}`;
 const requestedProjects = (run.RequestedProjects || []).filter(Boolean);
 byId('metadata').textContent = `${run.Organization} | Collection started ${run.CollectionStartedAt} | Finished ${run.CollectedAt} | ${requestedProjects.length ? 'Requested projects: ' + requestedProjects.join(', ') : 'All accessible projects'}`;
 const partial = run.Errors.length > 0;
+const autofixRepos = run.Repositories.filter(repo => repo.Enablement?.Autofix === true);
 byId('coverage').classList.toggle('partial', partial);
-byId('coverage-summary').textContent = `${partial ? 'PARTIAL COLLECTION - results are incomplete.' : 'Collection completed for the visible scope.'} ${run.Projects.length} projects discovered in scope; ${run.Repositories.filter(repo => repo.Complete).length}/${run.Repositories.length} repositories read completely; feature enablement read for ${run.Repositories.filter(repo => repo.Enablement).length}/${run.Repositories.length}; ${alerts.length} alerts collected; ${run.Errors.length} coverage errors.`;
+byId('coverage-summary').textContent = `${partial ? 'PARTIAL COLLECTION - results are incomplete.' : 'Collection completed for the visible scope.'} ${run.Projects.length} projects discovered in scope; ${run.Repositories.filter(repo => repo.Complete).length}/${run.Repositories.length} repositories read completely; feature enablement read for ${run.Repositories.filter(repo => repo.Enablement).length}/${run.Repositories.length}; Autofix pull requests read for ${autofixRepos.filter(repo => repo.AutofixPullRequestsRead === true).length}/${autofixRepos.length} Autofix-enabled repositories; ${alerts.length} alerts collected; ${run.Errors.length} coverage errors.`;
 for (const error of run.Errors) {
     byId('coverage-details').append(element('p', `${error.Scope} | ${error.Project || 'Organization'}${error.Repository ? ' / ' + error.Repository : ''}: ${error.Message}`, 'status'));
 }
 for (const repo of run.Repositories) {
-    byId('coverage-details').append(element('p', `${repo.ProjectName} / ${repo.Name}: alerts ${repo.Complete ? 'Complete' : 'INCOMPLETE'}; feature enablement ${repo.Enablement ? 'read' : 'NOT READ'}`));
+    byId('coverage-details').append(element('p', `${repo.ProjectName} / ${repo.Name}: alerts ${repo.Complete ? 'Complete' : 'INCOMPLETE'}; feature enablement ${repo.Enablement ? 'read' : 'NOT READ'}${
+        repo.AutofixPullRequestsRead === true ? '; Autofix pull requests read' : repo.AutofixPullRequestsRead === false ? '; Autofix pull requests INCOMPLETE' : ''}`));
 }
 if (!run.Repositories.length) byId('coverage-details').append(element('p', 'No repositories discovered in the selected visible scope.'));
 
@@ -217,8 +298,8 @@ for (const id of ['severity','state','type']) {
     values.sort(id === 'severity' ? (a,b) => severityRank(a) - severityRank(b) || a.localeCompare(b) : (a,b) => a.localeCompare(b));
     fillOptions(id, values.map(value => [value,value]));
 }
-const pageFilters = {overview:['project','repository'], alerts:[...Object.keys(fields),'search'], trends:['project','repository','severity','type']};
-byId({overview:'overview-report', alerts:'findings', trends:'trends-report'}[kind]).hidden = false;
+const pageFilters = {overview:['project','repository'], alerts:[...Object.keys(fields),'search'], trends:['project','repository','severity','type'], autofix:['project','repository']};
+byId({overview:'overview-report', alerts:'findings', trends:'trends-report', autofix:'autofix-report'}[kind]).hidden = false;
 for (const id of [...Object.keys(fields),'search']) if (!pageFilters[kind].includes(id)) byId(id).closest('label').hidden = true;
 byId('kpis').hidden = kind === 'overview';
 // The alert list opens on active alerts so it reads as a prioritized work list.
@@ -539,10 +620,71 @@ function renderTrends(rows) {
     remediationTable('ttr-severity',rows,'Severity',(a,b) => severityRank(a) - severityRank(b) || a.localeCompare(b));
     remediationTable('ttr-type',rows,'AlertType',(a,b) => a.localeCompare(b));
 }
+function renderAutofix(repos) {
+    const ids = new Set(repos.map(repo => repo.Id));
+    const pulls = (run.AutofixPullRequests ?? []).filter(pull => ids.has(pull.RepositoryId))
+        .map(pull => ({...pull, Status: normalized(pull.Status), Created: parseDate(pull.CreationDate)}));
+    const enabledRepos = repos.filter(repo => enabled(repo,'Autofix'));
+    const projects = new Map();
+    const projectFor = name => projects.get(name) ?? projects.set(name,{name, enabled:0, used:new Set(), pulls:[]}).get(name);
+    for (const repo of enabledRepos) projectFor(repo.ProjectName).enabled++;
+    for (const pull of pulls) { const project = projectFor(pull.ProjectName); project.pulls.push(pull); project.used.add(pull.RepositoryId); }
+    const status = (list, value) => list.filter(pull => pull.Status === value).length;
+    const dayText = time => time === null ? '-' : new Date(time).toISOString().slice(0,10);
+    const newestFirst = (a,b) => (b.Created ?? -Infinity) - (a.Created ?? -Infinity)
+        || String(b.PullRequestId).localeCompare(String(a.PullRequestId), undefined, {numeric:true});
+    const pullRequestList = project => {
+        const row = element('tr',undefined,'autofix-pulls'), cell = element('td'), details = element('details');
+        const scroll = element('div',undefined,'scroll'), table = element('table'), head = element('thead'), headings = element('tr'), body = element('tbody');
+        for (const text of ['Repository','Pull request','Status','Created (UTC)']) {
+            const heading = element('th',text); heading.scope = 'col'; headings.append(heading);
+        }
+        for (const pull of [...project.pulls].sort(newestFirst)) {
+            const item = element('tr'), link = element('td');
+            link.append(pullRequestLink(pull));
+            item.append(element('td',label(pull.RepositoryName)),link,element('td',label(pull.Status)),element('td',pull.Created === null ? 'Unknown' : dayText(pull.Created)));
+            body.append(item);
+        }
+        table.setAttribute('aria-label',`Autofix pull requests in ${project.name}`);
+        head.append(headings); table.append(head,body); scroll.append(table);
+        details.append(element('summary',`View ${project.pulls.length} Autofix pull ${project.pulls.length === 1 ? 'request' : 'requests'}`),scroll);
+        cell.colSpan = 9; cell.append(details); row.append(cell);
+        return row;
+    };
+    const rows = [...projects.values()].sort((a,b) => b.pulls.length - a.pulls.length || a.name.localeCompare(b.name));
+    byId('kpis').replaceChildren();
+    metric('Autofix-enabled repositories',`${enabledRepos.length}/${repos.length}`);
+    metric('Projects using Autofix',rows.filter(project => project.pulls.length).length);
+    metric('Autofix pull requests',pulls.length);
+    metric('Active / completed / abandoned',`${status(pulls,'active')} / ${status(pulls,'completed')} / ${status(pulls,'abandoned')}`);
+    byId('autofix-rows').replaceChildren();
+    for (const project of rows) {
+        const row = element('tr'), times = project.pulls.map(pull => pull.Created).filter(time => time !== null);
+        for (const value of [project.name,project.enabled,project.used.size,project.pulls.length,status(project.pulls,'active'),
+            status(project.pulls,'completed'),status(project.pulls,'abandoned'),dayText(times.length ? Math.min(...times) : null),dayText(times.length ? Math.max(...times) : null)]) {
+            row.append(element('td',String(value)));
+        }
+        byId('autofix-rows').append(row);
+        if (project.pulls.length) {
+            row.classList.add('with-pulls');
+            byId('autofix-rows').append(pullRequestList(project));
+        }
+    }
+    if (!rows.length) emptyRow('autofix-rows','No repositories with Copilot Autofix enabled in the selected scope.',9);
+    const unknown = repos.filter(repo => !repo.Enablement || repo.Enablement.Autofix == null).length;
+    const unread = enabledRepos.filter(repo => repo.AutofixPullRequestsRead !== true).length;
+    byId('autofix-note').textContent = [
+        unknown ? `Autofix enablement unknown for ${unknown} ${unknown === 1 ? 'repository' : 'repositories'}; their pull requests were not searched.` : '',
+        unread ? `Autofix pull requests could not be fully read for ${unread} ${unread === 1 ? 'repository' : 'repositories'}; counts may be understated.` : ''
+    ].filter(Boolean).join(' ');
+}
 function render() {
     if (!alertPage) {
         const repos = scopedRepositories();
-        if (kind === 'trends') {
+        if (kind === 'autofix') {
+            byId('filter-summary').textContent = `${repos.length} matching repositories in scope.${partial ? ' Coverage is incomplete; Autofix usage may be understated.' : ''}`;
+            renderAutofix(repos);
+        } else if (kind === 'trends') {
             const rows = filteredAlerts();
             byId('filter-summary').textContent = `${rows.length} matching alerts across ${repos.length} repositories in scope.${partial ? ' Coverage is incomplete; trends may understate activity.' : ''}`;
             renderTrends(rows);

@@ -52,17 +52,23 @@ function Get-TestRun {
         Organization = 'TestOrg'; CollectionStartedAt = '2026-01-09T23:59:50Z'; CollectedAt = '2026-01-10T00:00:00Z'; RequestedProjects = @()
         Projects = @(@{ Id = 'p1'; Name = 'Web & UI' }, @{ Id = 'p2'; Name = 'API' })
         Repositories = @(
-            @{ Id = 'r1'; ProjectName = 'Web & UI'; Name = 'Portal'; Complete = $true
+            @{ Id = 'r1'; ProjectName = 'Web & UI'; Name = 'Portal'; Complete = $true; AutofixPullRequestsRead = (-not $Partial)
                 Enablement = [ordered]@{ SecretProtection = $true; PushProtection = $true; CodeSecurity = $true; CodeQLDefaultSetup = $true; DependencyScanning = $true; Autofix = $true; MalwareAlerts = $null } }
             @{ Id = 'r2'; ProjectName = 'API'; Name = 'Service'; Complete = (-not $Partial); Enablement = $null }
             @{ Id = 'r3'; ProjectName = 'API'; Name = 'Empty repository'; Complete = (-not $Partial)
                 Enablement = [ordered]@{ SecretProtection = $true; PushProtection = $false; CodeSecurity = $false; CodeQLDefaultSetup = $false; DependencyScanning = $false; Autofix = $false; MalwareAlerts = $false } }
         )
         Alerts = $rows
+        AutofixPullRequests = @(
+            foreach ($pull in @(@(11, 'active', '2026-01-03T00:00:00Z'), @(12, 'completed', '2025-12-20T00:00:00Z'), @(13, 'completed', '2026-01-08T00:00:00Z'), @(14, 'abandoned', 'invalid'))) {
+                [pscustomobject][ordered]@{ ProjectName = 'Web & UI'; RepositoryName = 'Portal'; RepositoryId = 'r1'; PullRequestId = $pull[0]; Status = $pull[1]; CreationDate = $pull[2]; ClosedDate = $null }
+            }
+        )
         Errors = @(if ($Partial) {
             foreach ($name in 'Service', 'Empty repository') {
                 @{ Scope = 'Alerts'; Project = 'API'; Repository = $name; Message = 'Azure DevOps request failed (HTTP 403).' }
             }
+            @{ Scope = 'Autofix pull requests'; Project = 'Web & UI'; Repository = 'Portal'; Message = 'Azure DevOps request failed (HTTP 403).' }
         })
     }
 }

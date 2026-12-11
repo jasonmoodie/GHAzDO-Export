@@ -32,7 +32,7 @@ try {
     $run = Get-AdoAlertCollection -Organization $organizationName -Project $Project -Headers $headers
     $runDirectory = Write-AdoReport -Run $run -OutputPath $OutputPath -CsvPath $env:OUTPUT_CSV_FILE
     Write-Information "Reports saved to: $runDirectory" -InformationAction Continue
-    Write-Information "Alerts: $($run.Alerts.Count); repositories read completely: $(@($run.Repositories | Where-Object Complete).Count)/$($run.Repositories.Count)" -InformationAction Continue
+    Write-Information "Alerts: $($run.Alerts.Count); Autofix pull requests: $($run.AutofixPullRequests.Count); repositories read completely: $(@($run.Repositories | Where-Object Complete).Count)/$($run.Repositories.Count)" -InformationAction Continue
     if ($OpenReport) {
         Start-Process -FilePath (Join-Path $runDirectory 'security-overview.html')
     }

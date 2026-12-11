@@ -19,12 +19,18 @@ function Invoke-WebRequest {
         if ($fixtureState.Scenario -eq 'DiscoveryFailure') { return @{ StatusCode = 403; Headers = @{}; Content = '{}' } }
         $body = @{ value = @(@{ id = 'p1'; name = 'Project One' }) }
     }
+    elseif ($Uri -match '/pullrequests\?') {
+        $body = @{ value = @() }
+        if ($Uri -match '\$skip=0$') {
+            $body.value = @(@{ pullRequestId = 7; sourceRefName = 'refs/heads/copilot-autofix/alert-1'; status = 'active'; creationDate = '2026-06-15T00:00:00Z' })
+        }
+    }
     elseif ($Uri -match '/_apis/git/repositories') {
         $body = @{ value = @(@{ id = 'r1'; name = 'Repository One' }) }
     }
     elseif ($Uri -match '/enablement\?') {
         if ($fixtureState.Scenario -eq 'Unauthorized') { return @{ StatusCode = 403; Headers = @{}; Content = '{"message":"do not echo server payload"}' } }
-        $body = @{ codeSecurityFeatures = @{ codeSecurityEnabled = $true }; secretProtectionFeatures = @{ secretProtectionEnabled = $true; blockPushes = $true } }
+        $body = @{ codeSecurityFeatures = @{ codeSecurityEnabled = $true; autofixEnabled = $true }; secretProtectionFeatures = @{ secretProtectionEnabled = $true; blockPushes = $true } }
     }
     else {
         $fixtureState.AlertCalls++

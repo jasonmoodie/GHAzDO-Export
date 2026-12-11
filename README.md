@@ -5,10 +5,11 @@
 Collect Azure DevOps Advanced Security alerts and turn them into **standalone
 HTML reports**, directly on your computer. The reporting experience is inspired
 by [Azure DevOps Quick Review (ADO QR)](https://github.com/microsoft/adoqr) and
-GitHub Advanced Security's security overview, in three pages: a security
-overview of risk and feature enablement, a prioritized alert list, and alert
-trends. This tool reports Advanced Security alerts and enablement, not ADO QR
-configuration assessments.
+GitHub Advanced Security's security overview, in four pages: a security
+overview of risk and feature enablement, a prioritized alert list, alert
+trends, and Copilot Autofix usage. This tool reports Advanced Security alerts,
+feature enablement, and Copilot Autofix usage, not ADO QR configuration
+assessments.
 
 No Power BI, Azure Blob Storage, pipeline, web server, or JavaScript build is
 required. Fresh collection needs access to Azure DevOps; the generated HTML
@@ -20,7 +21,7 @@ works offline, including charts, filters, sorting, and pagination.
 - Azure CLI and an authenticated `az login` session for default authentication,
   **or** a Personal Access Token in `ADO_PAT` for PAT authentication.
 - Access to the target organization and projects. The identity needs permission
-  to read projects, repositories, Advanced Security alerts, and repository
+  to read projects, repositories, pull requests, Advanced Security alerts, and repository
   Advanced Security enablement settings. PAT scopes:
   **Project and Team: Read**, **Code: Read**, **Advanced Security: Read**.
 - A modern browser with JavaScript enabled to view the HTML reports.
@@ -103,6 +104,7 @@ reports\
     security-overview.html
     alerts.html
     alert-trends.html
+    autofix-usage.html
     All-ADO-Alerts.csv
 ```
 
@@ -143,21 +145,46 @@ reports\
 
   ![Alert trends dashboard](assets/Trends-Dashboard.png)
 
+- **Autofix usage:** one row per project with at least one repository where the
+  enablement API reports Copilot Autofix as enabled. Shows the number of
+  Autofix-enabled repositories, repositories with Autofix pull requests, total
+  Autofix pull requests, active/completed/abandoned counts, and the first and
+  latest pull request dates in UTC, ordered by usage. Each project with Autofix
+  pull requests has an expandable list of them, newest first, showing the
+  repository, a link to the pull request in Azure DevOps, the status, and the
+  created date (UTC). Counts are pull requests, not fix requests. A pull request
+  counts as Autofix usage if its source branch starts with `copilot-autofix/` or
+  it has the **Copilot Autofix** label. A person could also create a
+  `copilot-autofix/` branch or apply the label, and the author is not checked
+  against the GitHub Copilot ({organization}) identity, so such pull requests
+  are counted too. Pull requests created before 2026-01-01 (UTC) are not read;
+  the Autofix preview started in June 2026. Only Autofix-enabled repositories
+  are searched, so pull requests from repositories where Autofix was later
+  disabled, or where enablement is unknown, are not counted. Autofix runs that
+  fail or produce no code changes create no pull request and are not counted.
+  Project and repository filters apply.
+
+  ![Autofix usage dashboard](assets/Autofix-Usage.png)
+
 - **CSV:** preserves the legacy columns in their original order and appends
   `AlertUrl`. `FirstDetectionDate`, `LastDetectionDate`, and `IntroductionDate`
   use ISO 8601 UTC for valid service timestamps (for example,
   `2025-12-01T00:00:45.1234567Z`), regardless of the machine's locale.
   Timestamps without an offset are treated as UTC. Missing dates are blank;
   unparseable text is kept as received. Multiple tool names are joined with
-  `; `. Runs with no collected alerts still write the header. Feature enablement
-  and fix dates are used only in the HTML reports.
+  `; `. Runs with no collected alerts still write the header. Feature
+  enablement, fix dates, and Autofix pull request data appear only in the HTML
+  reports.
 
 Open any HTML file directly in your browser (`file://`). Each embeds its own
 data, styles, and scripts; no CDN or server is used. Keep the HTML files and
-CSV together for relative navigation/download links. Azure DevOps alert links
-and Microsoft Learn guidance need network access. The reports are read-only and
-do not modify or dismiss alerts. Detail lists show 50 alerts per page; printing
-includes the current page rather than every alert.
+CSV together for relative navigation/download links. Reports open in dark mode
+by default. Use the **Dark mode** switch in the header to change to light mode.
+The selected theme stays in effect when you follow report links or reload the
+page. Azure DevOps alert links and Microsoft Learn
+guidance need network access. The reports are read-only and do not modify or
+dismiss alerts. Detail lists show 50 alerts per page; printing uses light mode
+and includes the current page rather than every alert.
 
 ### Scope and metric definitions
 
@@ -180,11 +207,19 @@ includes the current page rather than every alert.
   shown as unknown and excluded from the average. No valid dates means **Unknown**, not 0.
 - Alert filters apply to the KPIs and rows on their page. The overview follows
   only project/repository selections and includes repositories with no alerts.
-  Unknown states, types, and severities remain visible.
+  The Autofix usage page, like the overview, follows only project/repository
+  selections. Unknown states, types, and severities remain visible.
 - Priority order is deterministic: severity, then age; project, repository, and
   alert ID break remaining ties.
 - Feature enablement is read with one extra request per repository from the
   [Repo Enablement API](https://learn.microsoft.com/rest/api/azure/devops/advancedsecurity/repo-enablement/get).
+- For each Autofix-enabled repository, pull requests of any status created since
+  2026-01-01 (UTC) (`searchCriteria.minTime`) are listed with the
+  [Pull Requests API](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/pull-requests/get-pull-requests?view=azure-devops-rest-7.1)
+  using `$top`/`$skip` paging, then filtered locally for Autofix pull requests.
+  Paging requests 500 at a time and stops at an empty page, so each
+  Autofix-enabled repository that has pull requests in that period needs at
+  least two requests, plus one for each additional 500.
 - Trends are derived from alert dates in the current snapshot. Previous runs are
   preserved but are not compared with each other. The open-alert graph estimates
   each UTC day-end from currently active alerts and fixed alerts with valid first
@@ -204,7 +239,7 @@ It preserves successful earlier pages if a later page fails.
   written successfully.
 - **Exit 1:** collection is incomplete or setup/output failed.
 
-Discovery, repository, and feature-enablement failures produce a prominent
+Discovery, repository, feature-enablement, and Autofix pull request failures produce a prominent
 **PARTIAL COLLECTION** banner in every HTML report and scoped errors under **Resource coverage and
 collection errors**. Incomplete repositories are explicitly listed. A partial
 report with no alerts must not be interpreted as a clean security assessment.
@@ -217,14 +252,22 @@ For HTTP 403/404 responses, check access and repository settings; these response
 do not reliably distinguish missing permissions from unavailable resources.
 For throttling, retry later; this command collects sequentially.
 
+If Autofix usage is lower than expected, check the **Copilot Autofix** column
+on the Security overview: only repositories where it shows **Enabled** are
+searched. Then look for **Autofix pull requests** errors under **Resource
+coverage and collection errors**; PATs need **Code: Read** to list pull
+requests. Fixes that produce no code changes create no pull request, so they
+are not counted.
+
 ## Protect your results
 
 Reports and CSVs contain sensitive security findings, names, and alert links.
 Store them in a protected local directory and share only with authorized people.
 **Filtering is not redaction:** every HTML file embeds the entire run, and the
-CSV download includes all collected alerts regardless of the filters. To share
-one project's findings, make a separate export with `-Project "MyProject"` and
-share only that run. The CSV has no coverage status; check the accompanying
+CSV download includes all collected alerts regardless of the filters. Every
+HTML file also embeds Autofix pull request IDs, repository names, and dates. To
+share one project's findings, make a separate export with `-Project "MyProject"`
+and share only that run. The CSV has no coverage status; check the accompanying
 HTML report before interpreting an empty CSV or sharing totals.
 
 The default reports directory and CSV/PBIX files are ignored by Git; custom HTML
@@ -253,12 +296,19 @@ foreach ($path in '.\Export-Alerts.ps1', '.\scripts', '.\tests') {
 Tests use synthetic data and mocked APIs, including subprocess checks of the
 public command's files and exit codes. They do not authenticate to an organization.
 Optional browser validation uses Node.js, an existing Playwright installation,
-and a Chromium-based browser. It checks all three pages offline:
+and a Chromium-based browser. It checks all four pages offline:
 
 ```powershell
 .\tests\Test-BrowserReport.ps1 -PlaywrightModulePath "C:\Tools\node_modules\playwright" `
     -BrowserExecutablePath "C:\Tools\Chromium\chrome.exe"
 ```
+
+To refresh the README images from synthetic data, set `REPORT_SCREENSHOT_DIR`
+to a folder outside the repository before running the check. Then copy
+`security-overview-panel.png`, `open-alert-trend.png`, and
+`autofix-usage-panel.png` to `assets\Overview-Dashboard.png`,
+`assets\Trends-Dashboard.png`, and `assets\Autofix-Usage.png`. Never take
+README images from a real run.
 
 ## References
 

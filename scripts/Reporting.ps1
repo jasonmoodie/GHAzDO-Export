@@ -6,6 +6,7 @@ $script:AdoReportPages = @(
     @{ Kind = 'overview'; File = 'security-overview.html' }
     @{ Kind = 'alerts'; File = 'alerts.html' }
     @{ Kind = 'trends'; File = 'alert-trends.html' }
+    @{ Kind = 'autofix'; File = 'autofix-usage.html' }
 )
 
 function ConvertTo-AdoCsvTimestamp {

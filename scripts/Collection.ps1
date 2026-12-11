@@ -102,6 +102,47 @@ function Get-AdoPagedItem {
     } while ($token)
 }
 
+function Get-AdoSkipPagedItem {
+    param([string] $Uri, [hashtable] $Headers, [string] $KeyName, [int] $PageSize = 500)
+
+    # Git list APIs such as pull requests page with $top/$skip and may cap $top, so read until an empty page.
+    # Newest-first lists shift when an item is created between requests, so a page can repeat items already read.
+    $skip = 0
+    $seenKeys = [Collections.Generic.HashSet[string]]::new()
+    while ($true) {
+        $response = Invoke-AdoRequest -Uri "$Uri&`$top=$PageSize&`$skip=$skip" -Headers $Headers
+        if ($response.Body -isnot [Collections.IDictionary] -or -not $response.Body.Contains('value') -or $response.Body.value -isnot [Collections.IList]) {
+            throw 'Azure DevOps returned a list response without an items array.'
+        }
+        $items = $response.Body.value
+        if ($items.Count -eq 0) { return }
+        $newItems = 0
+        foreach ($item in $items) {
+            if ($item -isnot [Collections.IDictionary]) { throw 'Azure DevOps returned a list item that is not an object.' }
+            $key = [string] $item[$KeyName]
+            if ([string]::IsNullOrWhiteSpace($key)) { throw "Azure DevOps returned a list item without a $KeyName value." }
+            if (-not $seenKeys.Add($key)) { continue }
+            $newItems++
+            $item
+        }
+        if ($newItems -eq 0) {
+            throw 'Azure DevOps repeated a full page of list items while paging; collection stopped to avoid an infinite loop.'
+        }
+        # Advance by every position read, including repeats, because skip counts positions in the shifted list.
+        $skip += $items.Count
+    }
+}
+
+function Test-AdoAutofixPullRequest {
+    param([Collections.IDictionary] $PullRequest)
+
+    if ([string] $PullRequest.sourceRefName -like 'refs/heads/copilot-autofix/*') { return $true }
+    foreach ($label in @($PullRequest.labels)) {
+        if ($label -is [Collections.IDictionary] -and [string] $label.name -eq 'Copilot Autofix') { return $true }
+    }
+    return $false
+}
+
 function ConvertTo-AdoEnablement {
     param($Settings)
 
@@ -136,6 +177,7 @@ function Get-AdoAlertCollection {
         Projects = [Collections.Generic.List[object]]::new()
         Repositories = [Collections.Generic.List[object]]::new()
         Alerts = [Collections.Generic.List[object]]::new()
+        AutofixPullRequests = [Collections.Generic.List[object]]::new()
         Errors = [Collections.Generic.List[object]]::new()
     }
     $base = "https://dev.azure.com/$Organization"
@@ -176,7 +218,7 @@ function Get-AdoAlertCollection {
             $run.Errors.Add(@{ Scope = 'Repository discovery'; Project = $currentProject.name; Repository = ''; Message = $_.Exception.Message })
         }
         foreach ($repo in $repos) {
-            $coverage = @{ ProjectName = $currentProject.name; Name = $repo.name; Id = $repo.id; Complete = $false; Enablement = $null }
+            $coverage = @{ ProjectName = $currentProject.name; Name = $repo.name; Id = $repo.id; Complete = $false; Enablement = $null; AutofixPullRequestsRead = $null }
             $run.Repositories.Add($coverage)
             $repoId = [Uri]::EscapeDataString($repo.id)
             $uri = "https://advsec.dev.azure.com/$Organization/$projectId/_apis/alert/repositories/$repoId/alerts?api-version=7.2-preview.1&top=1000&criteria.onlyDefaultBranch=true&criteria.confidenceLevels=high&criteria.confidenceLevels=other"
@@ -217,6 +259,34 @@ function Get-AdoAlertCollection {
             }
             catch {
                 $run.Errors.Add(@{ Scope = 'Feature enablement'; Project = $currentProject.name; Repository = $repo.name; Message = $_.Exception.Message })
+            }
+            if ($coverage.Enablement -and $coverage.Enablement.Autofix -eq $true) {
+                $coverage.AutofixPullRequestsRead = $false
+                $found = [Collections.Generic.List[object]]::new()
+                Write-Verbose "Reading Autofix pull requests: $($currentProject.name) / $($repo.name)"
+                try {
+                    # minTime filters on creation date by default; the Autofix preview started in June 2026.
+                    $pullRequestUri = "$base/$projectId/_apis/git/repositories/$repoId/pullrequests?searchCriteria.status=all&searchCriteria.minTime=2026-01-01T00:00:00Z&api-version=7.1"
+                    Get-AdoSkipPagedItem -Uri $pullRequestUri -Headers $Headers -KeyName 'pullRequestId' | ForEach-Object {
+                        if (Test-AdoAutofixPullRequest $_) {
+                            $found.Add([pscustomobject][ordered]@{
+                                ProjectName = $currentProject.name
+                                RepositoryName = $repo.name
+                                RepositoryId = $repo.id
+                                PullRequestId = $_.pullRequestId
+                                Status = $_.status
+                                CreationDate = $_.creationDate
+                                ClosedDate = $_.closedDate
+                            })
+                        }
+                    }
+                    $coverage.AutofixPullRequestsRead = $true
+                }
+                catch {
+                    $run.Errors.Add(@{ Scope = 'Autofix pull requests'; Project = $currentProject.name; Repository = $repo.name; Message = $_.Exception.Message })
+                }
+                # Keep matches from pages read before a failure, as alert collection does.
+                $run.AutofixPullRequests.AddRange($found)
             }
         }
     }
